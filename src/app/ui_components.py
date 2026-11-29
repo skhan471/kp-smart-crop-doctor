@@ -8,6 +8,7 @@ Supports:
 5. Follow-up conversational Q&A interface with scope guardrails.
 """
 
+import html
 from typing import Dict, Any, List, Optional
 import numpy as np
 from PIL import Image
@@ -15,6 +16,13 @@ import streamlit as st
 
 from src.explainability.gradcam import generate_overlay
 from src.rag.generator import StructuredAdvisory, GroundedAdvisoryGenerator
+
+
+def escape_html(value: Any) -> str:
+    """Safely escape dynamic values before interpolation inside unsafe_allow_html blocks."""
+    if value is None:
+        return ""
+    return html.escape(str(value), quote=True)
 
 
 def inject_custom_css(language: str = "en") -> None:
@@ -237,15 +245,21 @@ def render_prediction_card(prediction_result: Dict[str, Any], language: str = "e
     badge_class = "metric-badge-high" if is_high_conf else "metric-badge-warning"
     badge_label = ("اعلیٰ اعتماد" if is_high_conf else "معتدل اعتماد") if language == "ur" else ("High Confidence" if is_high_conf else "Moderate Confidence")
 
+    safe_title = escape_html(formatted_title)
+    safe_badge_class = escape_html(badge_class)
+    safe_badge_label = escape_html(badge_label)
+    safe_diag_hdr = escape_html("تشخیص شدہ کیفیت" if language == "ur" else "Primary Vision Diagnosis")
+    safe_softmax_note = escape_html("ماڈل کا حسابی تناسب (Softmax)" if language == "ur" else "Softmax confidence estimate")
+
     st.markdown(
         f"""
         <div class="metric-card">
-            <div class="metric-title">{'تشخیص شدہ کیفیت' if language == 'ur' else 'Primary Vision Diagnosis'}</div>
-            <div class="metric-value">{formatted_title}</div>
+            <div class="metric-title">{safe_diag_hdr}</div>
+            <div class="metric-value">{safe_title}</div>
             <div>
-                <span class="{badge_class}">{badge_label}: {conf_pct:.1f}%</span>
+                <span class="{safe_badge_class}">{safe_badge_label}: {conf_pct:.1f}%</span>
                 <span style="font-size: 0.8rem; color: #64748b; margin-left: 8px;">
-                    {'ماڈل کا حسابی تناسب (Softmax)' if language == 'ur' else 'Softmax confidence estimate'}
+                    {safe_softmax_note}
                 </span>
             </div>
         </div>
@@ -254,8 +268,9 @@ def render_prediction_card(prediction_result: Dict[str, Any], language: str = "e
     )
 
     # Top-2 Comparison Section
+    safe_top2_hdr = escape_html("اوّلین ۲ احتمالات (Top-2 Predictions):" if language == "ur" else "Top-2 Class Probability Comparison:")
     st.markdown(
-        f"<strong>{'اوّلین ۲ احتمالات (Top-2 Predictions):' if language == 'ur' else 'Top-2 Class Probability Comparison:'}</strong>",
+        f"<strong>{safe_top2_hdr}</strong>",
         unsafe_allow_html=True,
     )
 
@@ -333,8 +348,10 @@ def render_structured_advisory(advisory: StructuredAdvisory, language: str = "en
     with t1:
         st.markdown(f"### {advisory.disease}")
         if advisory.likely_cause:
+            safe_cause_lbl = escape_html("پیتھوجن / حیاتیاتی سبب:" if is_ur else "Pathogen / Biological Cause:")
+            safe_cause_val = escape_html(advisory.likely_cause)
             st.markdown(
-                f"<div class='advisory-box'><strong>{'پیتھوجن / حیاتیاتی سبب:' if is_ur else 'Pathogen / Biological Cause:'}</strong><br/>{advisory.likely_cause}</div>",
+                f"<div class='advisory-box'><strong>{safe_cause_lbl}</strong><br/>{safe_cause_val}</div>",
                 unsafe_allow_html=True,
             )
         st.info(advisory.uncertainty_limitations)
@@ -370,16 +387,17 @@ def render_structured_advisory(advisory: StructuredAdvisory, language: str = "en
     with t5:
         st.markdown(f"### {'فصل کے نازک مراحل' if is_ur else 'Critical Crop Stages'}")
         stage_text = advisory.crop_stage_guidance or ("نم آلود مراحل کے دوران باقاعدہ نگرانی کریں۔" if is_ur else "Monitor foliage during humid vegetative and reproductive stages.")
-        st.markdown(f"<div class='advisory-box'>{stage_text}</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='advisory-box'>{escape_html(stage_text)}</div>", unsafe_allow_html=True)
 
     with t6:
         st.markdown(f"### {'سرکاری زرعی ماخذ اور حوالہ جات' if is_ur else 'Curated Institutional Provenance Citations'}")
+        safe_cite_intro = escape_html("اس مشورے کے تمام نکات درج ذیل تصدیق شدہ دستاویزات سے اخذ کیے گئے ہیں:" if is_ur else "All agronomic recommendations above are grounded strictly in the following curated institutional sources:")
         st.markdown(
-            f"<p style='color: #64748b; font-size: 0.88rem;'>{'اس مشورے کے تمام نکات درج ذیل تصدیق شدہ دستاویزات سے اخذ کیے گئے ہیں:' if is_ur else 'All agronomic recommendations above are grounded strictly in the following curated institutional sources:'}</p>",
+            f"<p style='color: #64748b; font-size: 0.88rem;'>{safe_cite_intro}</p>",
             unsafe_allow_html=True,
         )
         for cite in advisory.source_citations:
-            st.markdown(f"<span class='citation-tag'>{cite}</span>", unsafe_allow_html=True)
+            st.markdown(f"<span class='citation-tag'>{escape_html(cite)}</span>", unsafe_allow_html=True)
 
 
 def render_followup_qa(

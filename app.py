@@ -29,6 +29,7 @@ import torch
 
 from src import config
 from src.utils import get_logger
+from src.security.upload_guard import validate_and_sanitize_upload, UploadValidationError
 from src.vision.model import load_vision_checkpoint
 from src.explainability.gradcam import predict_and_explain
 from src.rag.generator import GroundedAdvisoryGenerator, StructuredAdvisory
@@ -141,15 +142,29 @@ def main():
 
         else:
             uploaded_file = st.file_uploader(
-                "پتے کی تصویر اپلوڈ کریں (JPG, PNG):" if is_urdu else "Upload Leaf Photograph (JPG, PNG):",
-                type=["jpg", "jpeg", "png", "JPG", "PNG"],
-                help="Upload a close-up photograph of a diseased or healthy crop leaf.",
+                "پتے کی تصویر اپلوڈ کریں (JPG, PNG, WebP - زیادہ سے زیادہ 5MB):" if is_urdu else "Upload Leaf Photograph (JPG, PNG, WebP — max 5 MB):",
+                type=["jpg", "jpeg", "png", "webp"],
+                help="Upload a close-up photograph (<= 5 MB; EXIF/GPS metadata automatically stripped).",
             )
             if uploaded_file is not None:
                 try:
-                    selected_image = Image.open(uploaded_file).convert("RGB")
-                except Exception as e:
-                    st.error(f"Error loading image: {e}")
+                    guard_res = validate_and_sanitize_upload(uploaded_file)
+                    selected_image = guard_res.image
+                    if guard_res.had_exif:
+                        st.caption(
+                            "🔒 تصویر سے EXIF/GPS ڈیٹا محفوظ طریقے سے ہٹا دیا گیا ہے۔"
+                            if is_urdu
+                            else "🔒 EXIF/GPS privacy metadata verified & stripped."
+                        )
+                except UploadValidationError as uve:
+                    st.error(f"🛡️ {uve.message_ur if is_urdu else uve.message_en}")
+                    selected_image = None
+                except Exception:
+                    st.error(
+                        "تصویر محفوظ طریقے سے لوڈ نہیں ہو سکی۔ براہ کرم درست JPEG/PNG/WebP فائل اپلوڈ کریں۔"
+                        if is_urdu
+                        else "Could not process uploaded file safely. Please upload a valid JPEG, PNG, or WebP image."
+                    )
                     selected_image = None
 
         st.markdown("---")
@@ -208,7 +223,12 @@ def main():
                 alpha=alpha_slider,
             )
         except Exception as e:
-            st.error(f"Inference error: {e}")
+            logger.exception("Vision inference / Grad-CAM error", exc_info=e)
+            st.error(
+                "تصویر کا تجزیہ مکمل نہیں ہو سکا۔ براہ کرم درست پتے کی تصویر دوبارہ اپلوڈ کریں۔"
+                if is_urdu
+                else "Unable to run vision analysis on this image. Please try another leaf photograph."
+            )
             return
 
     pred_class = prediction_result["predicted_class"]
