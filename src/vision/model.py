@@ -1,10 +1,12 @@
-"""Model architectures for transfer learning vision classification.
+"""Model architectures and checkpoint-validated loaders for transfer learning vision classification.
 
 Supports MobileNetV3-Large (primary candidate) and EfficientNet-B0 (benchmark).
 """
 
+import hashlib
+import json
 from pathlib import Path
-from typing import Dict, Any, Tuple
+from typing import Dict, Any, List, Optional, Tuple
 import torch
 import torch.nn as nn
 import torchvision.models as models
@@ -13,7 +15,9 @@ from torchvision.models import (
     EfficientNet_B0_Weights,
 )
 
+from src import config
 from src.utils import get_logger
+from src.vision.preprocessing import get_preprocessing_metadata
 
 logger = get_logger(__name__)
 
@@ -89,3 +93,142 @@ def create_model(
         f"Parameters: {count_parameters(model)['total_parameters']:,} total."
     )
     return model
+
+
+def _compute_sha256(file_path: Path) -> str:
+    """Compute SHA-256 hex digest of a binary file."""
+    hasher = hashlib.sha256()
+    with open(file_path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+def resolve_and_validate_class_mapping(
+    checkpoint: Dict[str, Any],
+    label_encoder_path: Optional[Path] = None,
+    companion_metadata_path: Optional[Path] = None,
+) -> Tuple[List[str], Dict[str, int]]:
+    """Extract class_names and class_to_idx directly from checkpoint metadata and prevent drift.
+
+    Args:
+        checkpoint: Loaded PyTorch checkpoint dictionary.
+        label_encoder_path: Optional path to external label_encoder.json to cross-check.
+        companion_metadata_path: Optional companion metadata JSON path to cross-check.
+
+    Returns:
+        Tuple of (ordered class_names list, class_to_idx dict).
+
+    Raises:
+        ValueError: If checkpoint lacks class metadata or external label mappings contradict it.
+    """
+    if "class_to_idx" in checkpoint and checkpoint["class_to_idx"]:
+        ckpt_class_to_idx = {str(k): int(v) for k, v in checkpoint["class_to_idx"].items()}
+        expected_indices = list(range(len(ckpt_class_to_idx)))
+        if sorted(ckpt_class_to_idx.values()) != expected_indices:
+            raise ValueError(
+                f"Invalid contiguous indices in checkpoint class_to_idx: {ckpt_class_to_idx}"
+            )
+        class_names = [
+            name for name, _ in sorted(ckpt_class_to_idx.items(), key=lambda kv: kv[1])
+        ]
+    elif "class_names" in checkpoint and checkpoint["class_names"]:
+        class_names = list(checkpoint["class_names"])
+        ckpt_class_to_idx = {name: idx for idx, name in enumerate(class_names)}
+    else:
+        raise ValueError(
+            "Checkpoint is missing both 'class_to_idx' and 'class_names' metadata. "
+            "Refusing to guess class indices."
+        )
+
+    num_classes = int(checkpoint.get("num_classes", len(class_names)))
+    if num_classes != len(class_names):
+        raise ValueError(
+            f"Checkpoint num_classes ({num_classes}) does not match class_names length ({len(class_names)})."
+        )
+
+    # Cross-check companion metadata JSON if provided and present
+    if companion_metadata_path and companion_metadata_path.exists():
+        with open(companion_metadata_path, "r", encoding="utf-8") as f:
+            comp = json.load(f)
+        comp_c2i = comp.get("class_to_idx")
+        if comp_c2i is not None and comp_c2i != ckpt_class_to_idx:
+            raise ValueError(
+                f"Companion model metadata mismatch at {companion_metadata_path}: "
+                f"expected {ckpt_class_to_idx}, found {comp_c2i}."
+            )
+
+    # Cross-check external label_encoder.json to detect silent index drift
+    le_path = label_encoder_path if label_encoder_path is not None else (config.MODELS_DIR / "label_encoder.json")
+    if le_path.exists():
+        with open(le_path, "r", encoding="utf-8") as f:
+            le_data = json.load(f)
+        le_c2i = le_data.get("class_to_idx")
+        if le_c2i is not None and le_c2i != ckpt_class_to_idx:
+            raise ValueError(
+                f"Label encoder mismatch between checkpoint and {le_path}! "
+                f"Checkpoint mapping={ckpt_class_to_idx}, label_encoder={le_c2i}."
+            )
+
+    return class_names, ckpt_class_to_idx
+
+
+def load_vision_checkpoint(
+    checkpoint_path: Path = config.MODELS_DIR / "best_crop_model.pt",
+    device: Optional[torch.device] = None,
+    label_encoder_path: Optional[Path] = None,
+) -> Tuple[nn.Module, List[str], Dict[str, int], Dict[str, Any]]:
+    """Load trained vision model along with validated class mapping and preprocessing metadata.
+
+    Never modifies checkpoint weights on disk. Validates output head dimension,
+    class_to_idx parity, and companion metadata hashes when available.
+    """
+    ckpt_path = Path(checkpoint_path)
+    if not ckpt_path.exists():
+        raise FileNotFoundError(f"Model checkpoint not found at: {ckpt_path}")
+
+    dev = device or torch.device("cpu")
+    checkpoint = torch.load(ckpt_path, map_location=dev, weights_only=False)
+
+    companion_path = ckpt_path.with_name(f"{ckpt_path.stem}_metadata.json")
+    class_names, class_to_idx = resolve_and_validate_class_mapping(
+        checkpoint,
+        label_encoder_path=label_encoder_path,
+        companion_metadata_path=companion_path,
+    )
+
+    if companion_path.exists():
+        with open(companion_path, "r", encoding="utf-8") as f:
+            comp = json.load(f)
+        expected_hash = comp.get("checkpoint_sha256")
+        if expected_hash:
+            actual_hash = _compute_sha256(ckpt_path)
+            if actual_hash != expected_hash:
+                raise ValueError(
+                    f"Checkpoint SHA-256 mismatch for {ckpt_path}: expected {expected_hash}, got {actual_hash}."
+                )
+
+    backbone = checkpoint.get("backbone_name", config.DEFAULT_BACKBONE)
+    num_classes = len(class_names)
+
+    model = create_model(backbone_name=backbone, num_classes=num_classes, pretrained=False)
+    model.load_state_dict(checkpoint["model_state_dict"])
+
+    # Verify classifier head output dimension matches validated class count
+    last_linear = model.classifier[-1]
+    if hasattr(last_linear, "out_features") and last_linear.out_features != num_classes:
+        raise ValueError(
+            f"Model classifier head out_features ({last_linear.out_features}) != num_classes ({num_classes})."
+        )
+
+    model.class_to_idx = class_to_idx
+    model.class_names = class_names
+    model.preprocessing_meta = checkpoint.get("preprocessing") or get_preprocessing_metadata()
+    model.to(dev)
+    model.eval()
+
+    logger.info(
+        f"Loaded validated checkpoint '{ckpt_path.name}' ({backbone}, {num_classes} classes, "
+        f"epoch {checkpoint.get('epoch')})."
+    )
+    return model, class_names, class_to_idx, checkpoint

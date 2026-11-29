@@ -23,6 +23,7 @@ import matplotlib.cm as cm
 
 from src import config
 from src.utils import get_logger
+from src.vision.preprocessing import preprocess_leaf_image
 
 logger = get_logger(__name__)
 
@@ -280,33 +281,16 @@ def preprocess_image_for_model(
     image: Union[Image.Image, np.ndarray, Path, str],
     target_size: Tuple[int, int] = config.DEFAULT_IMAGE_SIZE,
 ) -> Tuple[torch.Tensor, Image.Image]:
-    """Preprocess image into normalized PyTorch tensor ready for model inference.
+    """Preprocess image via shared canonical pipeline (Resize 256 -> CenterCrop 224 -> ImageNet norm).
 
     Args:
         image: File path, PIL Image, or numpy array.
         target_size: Target (height, width) (default: (224, 224)).
 
     Returns:
-        Tuple of (preprocessed 4D tensor (1, 3, H, W), resized PIL Image in RGB).
+        Tuple of (preprocessed 4D tensor (1, 3, H, W), cropped RGB PIL Image).
     """
-    if isinstance(image, (str, Path)):
-        pil_img = Image.open(image).convert("RGB")
-    elif isinstance(image, np.ndarray):
-        pil_img = Image.fromarray(image).convert("RGB")
-    elif isinstance(image, Image.Image):
-        pil_img = image.convert("RGB")
-    else:
-        raise TypeError(f"Unsupported image type: {type(image)}")
-
-    pil_resized = pil_img.resize(target_size, Image.Resampling.BILINEAR)
-
-    transform = transforms.Compose([
-        transforms.ToTensor(),
-        transforms.Normalize(mean=config.IMAGENET_MEAN, std=config.IMAGENET_STD),
-    ])
-
-    tensor = transform(pil_resized).unsqueeze(0)  # Shape (1, 3, H, W)
-    return tensor, pil_resized
+    return preprocess_leaf_image(image, target_size=target_size)
 
 
 def predict_and_explain(
@@ -349,7 +333,7 @@ def predict_and_explain(
     """
     dev = device or torch.device("cpu")
     if class_names is None:
-        class_names = load_label_encoder()
+        class_names = getattr(model, "class_names", None) or load_label_encoder()
 
     input_tensor, pil_img = preprocess_image_for_model(image)
     orig_np = np.array(pil_img)

@@ -1,25 +1,23 @@
 # KP Smart Crop Doctor 🌿🔍
 
-> **An Explainable, Knowledge-Grounded Agricultural Advisory System for Khyber Pakhtunkhwa (KP)**  
-> *AI/ML University Capstone Project*
+> **An Explainable, Knowledge-Grounded Agricultural Decision-Support Prototype for Khyber Pakhtunkhwa (KP)**  
+> *AI/ML University Capstone Project — Controlled Lab Evaluation Build (Not Validated for Autonomous Field Use)*
 
 ---
 
 ## 📌 Executive Summary
 
-Agriculture is the lifeblood of Khyber Pakhtunkhwa (KP), supporting millions of livelihoods across regions like Swat, Mardan, Charsadda, Swabi, Peshawar, D.I. Khan, and the Hazara division. However, smallholder farmers face severe crop losses due to foliar diseases in high-value and staple crops (wheat, maize, citrus, tomato, potato, apple).
+Agriculture is vital to Khyber Pakhtunkhwa (KP), supporting livelihoods across regions such as Swat, Mardan, Charsadda, Swabi, Peshawar, D.I. Khan, and Hazara. **KP Smart Crop Doctor** is an academic decision-support prototype targeting **11 curated foliar classes across 3 core crops (Apple, Maize, and Potato)** while actively intercepting out-of-scope crop queries (such as Wheat, Cotton, Sugarcane, Citrus, and Tomato) with explicit abstention guardrails.
 
-Traditional advisory services are hampered by geographic remoteness and severe shortages of agricultural extension officers. Existing AI solutions often fall short:
-- **Black-box Deep Learning:** Vision models make high-stakes disease predictions without visual justification or lesion localization, breeding skepticism among farmers.
-- **Hallucinating LLMs:** Generic Large Language Models invent chemical treatments, suggest non-existent pesticides, or ignore provincial agro-ecological suitability and local regulatory bans.
-- **Language Barriers:** Most tools are English-only, whereas KP farmers primarily communicate in Urdu and regional languages.
+> ⚠️ **Important Scope & Clinical Safety Note:**  
+> All reported classification metrics (`97.53%` test Top-1 accuracy, `0.0140` 10-bin ECE) were measured on a leaf-group-isolated PlantVillage subset (standardized laboratory captures) and **do not establish real-world field generalization** on smartphone photos in KP. This prototype supports—and never replaces—licensed KP Agriculture Extension officers.
 
-**KP Smart Crop Doctor** solves these challenges by combining:
-1. **Transfer Learning Vision Classifier** (Top-1 and Top-2 predictions with uncertainty scoring).
-2. **Visual Explainability via Grad-CAM** (Saliency heatmaps highlighting leaf lesions).
-3. **Retrieval-Augmented Generation (RAG)** grounded strictly in curated KP agricultural extension literature and verified pest management manuals.
-4. **Bilingual Advisory System** delivering actionable recommendations in both **English** and **Urdu**.
-5. **Interactive Streamlit Web Dashboard** built for accessible field and desktop use.
+### Core System Pillars
+1. **Transfer Learning Vision Classifier (`MobileNetV3-Large`):** Edge-sized classifier outputting Top-1 and Top-2 predictions with confidence scoring and checkpoint-validated `class_to_idx` parity.
+2. **Visual Explainability via Grad-CAM:** Forward/backward PyTorch hooks on `features.16` generating spatial saliency overlays, validated via Adebayo et al. parameter-randomization sanity checks.
+3. **Deterministic Extractive RAG (`LocalExtractiveSynthesizer`):** Semantic FAISS (`IndexFlatIP`) retrieval over `all-MiniLM-L6-v2` embeddings of 11 curated institutional KP extension bulletins (`164` chunks). Advisories are assembled via **deterministic local sentence extraction** (no external OpenAI/Groq/HuggingFace LLM generation APIs are invoked at runtime), preserving verbatim citations and preventing unverified pesticide dosage invention.
+4. **Bilingual English & Urdu Localization:** Right-to-Left (RTL) Urdu interface backed by a 33-term domain glossary (`agricultural_glossary_ur.json`), regex entity protection for Latin binomials and citation IDs, disk caching (`translation_cache.json`), and optional `deep-translator` online translation with offline fallback.
+5. **Interactive Streamlit Dashboard:** Local, offline-capable presentation UI with interactive Grad-CAM alpha blending and guardrailed Q&A.
 
 ---
 
@@ -28,49 +26,47 @@ Traditional advisory services are hampered by geographic remoteness and severe s
 ```mermaid
 flowchart TD
     subgraph Input["1. Input Layer"]
-        A["Leaf Image (Wheat, Maize, Tomato, Potato, Citrus, Apple)"]
-        Q["Farmer Query / Question (Optional)"]
+        A["Leaf Image (Supported Scope: Apple, Maize, Potato — 11 Classes)"]
+        Q["Farmer Follow-Up Question (Optional)"]
         L["Language Selector (English / اردو)"]
     end
 
     subgraph Vision["2. Explainable Vision Pipeline"]
-        A --> B["Image Preprocessing & Normalization (224x224)"]
-        B --> C["Transfer Learning Backbone (MobileNetV3 / EfficientNet)"]
-        C --> D["Softmax Classifier & Confidence Estimator"]
-        D --> E["Top-1 & Top-2 Class Predictions + Confidence Scores"]
-        C --> F["Grad-CAM Module (Target Conv Layer Activation Hooks)"]
-        F --> G["Visual Saliency Heatmap & Leaf Overlay"]
+        A --> B["Unified Preprocessing (EXIF Transpose -> Resize 256 -> CenterCrop 224 -> ImageNet Norm)"]
+        B --> C["MobileNetV3-Large Backbone (Benchmark: EfficientNet-B0)"]
+        C --> D["Softmax Classifier & Checkpoint-Validated Label Mapping"]
+        D --> E["Top-1 & Top-2 Predictions + Confidence Estimates"]
+        C --> F["Grad-CAM Hook Engine (features.16)"]
+        F --> G["Visual Saliency Heatmap & Alpha-Blended Leaf Overlay"]
     end
 
-    subgraph RAG["3. Knowledge-Grounded Advisory Pipeline (RAG)"]
-        KB["Curated KP Agricultural Knowledge Base\n(KP Extension Guides, PARC Bulletins, Pest Manuals)"]
-        KB --> EMB["Embedding Model (all-MiniLM-L6-v2)"]
-        EMBED["Vector Database (FAISS Index)"]
+    subgraph RAG["3. Source-Grounded Extractive RAG Pipeline"]
+        KB["Curated KP Bulletins (11 Docs / 164 Chunks; ARI Tarnab, CCRI Pirsabak, PRC Abbottabad)"]
+        KB --> EMB["all-MiniLM-L6-v2 Embeddings (384-d Normalized)"]
+        EMBED["Local FAISS Vector Store (IndexFlatIP)"]
         EMB --> EMBED
         
-        E --> RET["Context Query Builder (Crop + Disease + Symptoms)"]
+        E --> RET["Crop/Disease Query Dispatcher + Unsupported-Crop Guardrail"]
         Q --> RET
-        RET --> SIM["Dense Semantic Search (Top-k Chunks)"]
+        RET --> SIM["FAISS Cosine Search (Top-k Chunks)"]
         EMBED --> SIM
-        SIM --> CTX["Retrieved Grounding Passages & Source Metadata"]
+        SIM --> CTX["Retrieved Passages & Provenance Metadata"]
         
-        CTX --> LLM["Source-Constrained LLM Synthesis (RAG Generator)"]
-        E --> LLM
-        LLM --> ADV["Source-Grounded Agronomic Advisory (Citations Included)"]
+        CTX --> SYN["LocalExtractiveSynthesizer (Deterministic Extraction, No External LLM)"]
+        SYN --> ADV["Structured Agronomic Advisory + Verbatim Citations (or Abstention)"]
     end
 
     subgraph Multilingual["4. Multilingual & Localization Layer"]
-        L --> TRANS["Urdu Translation & Agricultural Lexicon Engine"]
+        L --> TRANS["AgriculturalTranslator (33-Term Glossary + Cache + Optional deep-translator)"]
         ADV --> TRANS
-        E --> TRANS
-        TRANS --> OUT_UR["Urdu Output (RTL Text & Localized Terminology)"]
-        ADV --> OUT_EN["English Output"]
+        TRANS --> OUT_UR["Urdu Output (RTL CSS + Nastaliq Typography + Protected Citations)"]
+        ADV --> OUT_EN["English Output (LTR)"]
     end
 
     subgraph UI["5. Streamlit Interactive Dashboard"]
-        G --> DASH["Interactive Grad-CAM Inspection & Slider"]
-        E --> DASH["Top-2 Confidence Score Bars"]
-        OUT_UR --> DASH["Bilingual Treatment & Management Advisory"]
+        G --> DASH["Interactive Grad-CAM Inspection & Opacity Slider"]
+        E --> DASH["Top-2 Probability Bars"]
+        OUT_UR --> DASH["Tabbed Bilingual Advisory & Guardrailed Q&A"]
         OUT_EN --> DASH
     end
 ```
@@ -82,58 +78,68 @@ flowchart TD
 ```
 kp-smart-crop-doctor/
 ├── data/
-│   ├── raw/                 # Original image datasets (git-ignored)
-│   ├── processed/           # Normalized, resized, verified images (git-ignored)
-│   └── splits/              # Deterministic CSV manifests (train.csv, val.csv, test.csv)
+│   ├── raw/                        # Original dataset folders (git-ignored)
+│   ├── processed/                  # Staging folder (git-ignored)
+│   └── splits/                     # Leak-free leaf-group manifests (train.csv, val.csv, test.csv, split_summary.json)
 ├── docs/
-│   └── DEVELOPMENT_PLAN.md  # 8-Milestone engineering roadmap and capstone specifications
+│   ├── ANTIGRAVITY_AUDIT_VERIFICATION.md  # Evidence-backed Stage 1 audit verification matrix
+│   ├── DEFENSE_PACK.md             # 19-section academic capstone viva pack
+│   ├── DEVELOPMENT_PLAN.md         # 8-Milestone engineering roadmap
+│   └── RESULTS_SUMMARY.md          # Complete tabulated experimental metrics
 ├── evaluation/
-│   ├── __init__.py
-│   ├── metrics.py           # Top-1/Top-2 accuracy, F1, confusion matrices
-│   └── rag_eval.py          # Groundedness, faithfulness, hallucination checks
+│   ├── figures/                    # Confusion matrices, curves, Grad-CAM grids
+│   ├── metrics.py                  # Classification metrics & 10-bin ECE
+│   ├── evaluate_end_to_end.py      # 17-case end-to-end & ablation benchmark script
+│   └── *_report.json               # Saved benchmark JSON reports
 ├── knowledge_base/
-│   ├── documents/           # Official KP extension guides, PARC bulletins (PDF/MD/TXT)
-│   ├── metadata/            # Crop taxonomy, disease manifests, zone registry
-│   └── vector_store/        # Serialized FAISS indices and chunk embeddings
+│   ├── cache/translation_cache.json       # Disk-backed deterministic translation cache
+│   ├── documents/                  # 11 curated KP extension bulletins (.md with YAML metadata)
+│   ├── metadata/                   # provenance_catalog.json & agricultural_glossary_ur.json
+│   └── vector_store/               # FAISS binary index & chunks_metadata.json
 ├── models/
-│   └── checkpoints/         # Trained PyTorch model weights (.pt files)
-├── notebooks/               # Research prototypes and exploratory data analysis
+│   ├── best_crop_model.pt          # Trained MobileNetV3-Large checkpoint (git-ignored)
+│   ├── best_crop_model_metadata.json # SHA-256 + class_to_idx + preprocessing parity metadata
+│   ├── label_encoder.json          # Alphabetical 11-class index map
+│   └── checkpoints/                # Training checkpoints (git-ignored)
 ├── src/
-│   ├── __init__.py
-│   ├── config.py            # Central configuration, file paths, seeds, thresholds
-│   ├── utils.py             # Reproducibility seed management, device selection, logging
+│   ├── config.py                   # Centralized paths, hyperparameters, seeds, thresholds
+│   ├── utils.py                    # Reproducibility seed management, device selection, logging
 │   ├── app/
-│   │   ├── __init__.py
-│   │   └── ui_components.py # Streamlit UI widgets, layout templates, RTL styling
+│   │   ├── demo_samples.py         # Curated 11-class demo sample selector
+│   │   └── ui_components.py        # Streamlit cards, Grad-CAM viewer, RTL styling, Q&A UI
 │   ├── data/
-│   │   ├── __init__.py
-│   │   ├── preprocess.py    # Image cleaning, transformation, split manifest generator
-│   │   └── dataset.py       # PyTorch Dataset and DataLoader implementations
+│   │   ├── download.py             # Target class synchronization helper
+│   │   ├── profiling.py            # Dataset profiling, SHA-256, dHash duplicate check
+│   │   ├── split.py                # Leaf-group-isolated stratified splitter
+│   │   └── run_pipeline.py         # End-to-end data profiling & split runner
 │   ├── explainability/
-│   │   ├── __init__.py
-│   │   └── gradcam.py       # Custom Grad-CAM feature map and gradient hook engine
+│   │   ├── gradcam.py              # GradCAM hooks, overlay generator, predict_and_explain
+│   │   └── evaluate_gradcam.py     # 11-class Grad-CAM & Adebayo sanity check suite
 │   ├── rag/
-│   │   ├── __init__.py
-│   │   ├── kb_indexer.py    # Document chunker, metadata extractor, embedding builder
-│   │   ├── retriever.py     # FAISS similarity search & passage ranker
-│   │   ├── generator.py     # Grounded LLM advisory prompt builder & client
-│   │   └── translator.py    # English <-> Urdu agricultural translation engine
+│   │   ├── document_loader.py      # YAML frontmatter & markdown parser
+│   │   ├── chunker.py              # Section-aware passage chunker
+│   │   ├── embedder.py             # all-MiniLM-L6-v2 wrapper
+│   │   ├── vector_store.py         # FAISS IndexFlatIP persistence & search
+│   │   ├── build_index.py          # Knowledge base indexing CLI
+│   │   ├── retriever.py            # Semantic retrieval, metadata filter & scope guardrails
+│   │   ├── glossary.py             # 33-term EN/UR agronomic glossary manager
+│   │   ├── translator.py           # Entity-protected translator with cache & RTL helper
+│   │   ├── generator.py            # GroundedAdvisoryGenerator + LocalExtractiveSynthesizer
+│   │   ├── evaluate_retrieval.py   # Retrieval benchmark (33 domain + 4 OOD queries)
+│   │   └── evaluate_advisory.py    # Grounded bilingual advisory benchmark (15 cases)
 │   └── vision/
-│       ├── __init__.py
-│       ├── model.py         # MobileNetV3 / EfficientNet transfer learning architecture
-│       ├── train.py         # Reproducible training pipeline with validation checkpoints
-│       └── predict.py       # Top-k inference and softmax confidence pipeline
-├── tests/
-│   ├── __init__.py
-│   ├── test_environment.py  # Scaffolding and reproducibility test suite
-│   ├── test_vision.py       # Vision forward pass and inference tests
-│   ├── test_gradcam.py      # Grad-CAM heatmap generation tests
-│   └── test_rag.py          # Vector retrieval and prompt grounding tests
-├── .env.example             # Template for API keys, device, and hyperparameters
-├── .gitignore               # Strict gitignore for heavy binaries, datasets, and credentials
-├── app.py                   # Streamlit web application entrypoint
-├── requirements.txt         # Pinned project dependencies
-└── README.md                # Project documentation
+│       ├── preprocessing.py        # Unified canonical preprocessing (Resize 256 -> CenterCrop 224)
+│       ├── dataset.py              # CropDataset, balanced class weights & transforms
+│       ├── model.py                # Backbone builders + validated checkpoint loader
+│       ├── train.py                # Cached-feature classifier trainer with Val Macro-F1 selection
+│       ├── train_comparison.py     # MobileNetV3-Large vs EfficientNet-B0 comparative runner
+│       └── evaluate_comparison.py  # Latency benchmark & comparison plots
+├── tests/                          # Pytest unit, integration & Streamlit smoke suites
+├── .env.example                    # Environment configuration template
+├── .gitignore                      # Ignores local secrets, raw datasets & large binaries
+├── app.py                          # Streamlit web application entrypoint
+├── requirements.txt                # Project dependencies
+└── README.md                       # Project documentation
 ```
 
 ---
@@ -143,75 +149,70 @@ kp-smart-crop-doctor/
 ### 1. Prerequisites
 - **Operating System:** Windows 10/11, Ubuntu 20.04+, or macOS
 - **Python:** 3.10 – 3.14
-- **Hardware:** CPU supported; CUDA-compatible GPU recommended for training
+- **Hardware:** Standard CPU supported (`184.22 ms` mean end-to-end workflow on CPU)
 
 ### 2. Installation
-Clone the repository and set up a virtual environment:
 ```bash
-git clone https://github.com/your-username/kp-smart-crop-doctor.git
+git clone https://github.com/skhan471/kp-smart-crop-doctor.git
 cd kp-smart-crop-doctor
 
-# Create and activate virtual environment
 python -m venv .venv
-# On Windows:
+# Windows:
 .venv\Scripts\activate
-# On Linux/macOS:
+# Linux/macOS:
 source .venv/bin/activate
 
-# Install required dependencies
 pip install -r requirements.txt
 ```
 
 ### 3. Environment Configuration
-Copy `.env.example` to `.env` and configure your environment:
+Copy `.env.example` to `.env`:
 ```bash
 cp .env.example .env
 ```
-Key configuration parameters:
+Key parameters:
 - `DEVICE`: `auto`, `cuda`, or `cpu`
-- `VISION_MODEL_BACKBONE`: `mobilenet_v3_large` (default) or `efficientnet_b0`
-- `CONFIDENCE_THRESHOLD`: Probability threshold (default `0.60`) below which the system flags classification ambiguity
-- `RANDOM_SEED`: Fixed seed (default `42`) ensuring full reproducibility
+- `VISION_MODEL_BACKBONE`: `mobilenet_v3_large` (selected) or `efficientnet_b0` (baseline)
+- `NUM_CLASSES`: `11`
+- `CONFIDENCE_THRESHOLD`: `0.60`
+- `LLM_PROVIDER`: `local_extractive` (deterministic extractive synthesis from FAISS passages; no external LLM APIs invoked)
+- `OFFLINE_TRANSLATION`: Set `1` to force offline cache/glossary translation without GoogleTranslator web calls
 
-### 4. Verification Test
-Verify that the environment and project scaffolding are properly configured:
+### 4. Verification & Launching UI
+Run the complete automated test suite:
 ```bash
-pytest tests/test_environment.py -v
+pytest tests/ -v
+```
+Launch the local Streamlit dashboard:
+```bash
+streamlit run app.py
 ```
 
 ---
 
 ## 🎯 Capstone Development Milestones
 
-The project is structured into 8 structured milestones (see [docs/DEVELOPMENT_PLAN.md](file:///c:/Users/DELL/Downloads/kp-smart-crop-doctor/docs/DEVELOPMENT_PLAN.md) for full details):
+The project spans 8 completed milestones (see [docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md)):
 
 | Milestone | Focus | Key Deliverables | Status |
 |:---:|:---|:---|:---:|
 | **M1** | Scaffolding & Architecture | Directory structure, configs, seeds, tests, requirements | **Completed** |
-| **M2** | Dataset Curation (KP Crops) | 11-class subset (Maize, Potato, Apple), leak-free leaf-group splits | **Completed** |
-| **M3** | Transfer Learning Vision Model | MobileNetV3-Large training, Top-2 head, EfficientNet comparison | **Completed** |
-| **M4** | Explainable AI (Grad-CAM) | Activation hooks on `features.16`, Adebayo sanity check, overlays | **Completed** |
-| **M5** | Agricultural Knowledge Base & RAG | 11 curated KP bulletins, FAISS index, provenance catalog | **Completed** |
-| **M6** | Multilingual Advisory Generation | Grounded synthesis, 33-term glossary, entity-safe Urdu translation | **Completed** |
-| **M7** | Interactive Streamlit App | Complete web dashboard, interactive opacity slider, bilingual RTL UI | **Completed** |
-| **M8** | Evaluation & Defense Pack | [Results Summary](docs/RESULTS_SUMMARY.md), [Capstone Defense Pack](docs/DEFENSE_PACK.md) | **Completed** |
+| **M2** | Dataset Curation (KP Crops) | 11-class subset (Apple, Maize, Potato), leak-free leaf-group splits | **Completed** |
+| **M3** | Transfer Learning Vision Model | MobileNetV3-Large (`97.53%` test acc) vs EfficientNet-B0 (`95.06%`) | **Completed** |
+| **M4** | Explainable AI (Grad-CAM) | Activation hooks on `features.16`, Adebayo sanity check (`r=0.0000`) | **Completed** |
+| **M5** | Agricultural Knowledge Base & RAG | 11 curated KP bulletins, FAISS `IndexFlatIP`, Hit@3 `100%` | **Completed** |
+| **M6** | Multilingual Advisory Generation | Deterministic extractive synthesis, 33-term glossary, RTL Urdu | **Completed** |
+| **M7** | Interactive Streamlit App | Bilingual web dashboard, opacity slider, follow-up Q&A | **Completed** |
+| **M8** | Evaluation & Defense Pack | [Results Summary](docs/RESULTS_SUMMARY.md), [Defense Pack](docs/DEFENSE_PACK.md) | **Completed** |
 
 ---
 
-## 📊 Comprehensive Results & Capstone Defense Pack
+## 🔬 Reproducibility & Limitations
 
-- **Key Numerical Findings & Tables:** See [docs/RESULTS_SUMMARY.md](docs/RESULTS_SUMMARY.md) for full test metrics, baseline comparisons, Grad-CAM sanity checks, RAG retrieval scores, end-to-end latencies, and the 34-case error analysis.
-- **Academic Capstone Defense Pack:** See [docs/DEFENSE_PACK.md](docs/DEFENSE_PACK.md) for the 19-section defense reference covering problem formulation, methodology, leakage prevention, limitations, ethical safeguards, and likely viva defense questions and answers.
-
----
-
-## 🔬 Reproducibility & Research Standards
-
-To ensure academic and university capstone excellence:
-- **Deterministic Seeding:** PyTorch, NumPy, and Python standard libraries are seeded identically (`src.utils.set_seed(42)`).
-- **No Data Leakage:** All splits are generated strictly before model training and locked via SHA-256 manifests.
-- **Strict Grounding:** The RAG generator is constrained by prompt design and document verification to prevent chemical treatment hallucinations.
-- **Comprehensive Unit Tests:** Every component includes dedicated unit tests in `tests/`.
+- **Deterministic Seeding:** Randomness seeded with `src.utils.set_seed(42)`.
+- **Data Isolation:** Train (`6,422`), Validation (`1,376`), and Test (`1,377`) splits have zero overlapping `leaf_id` or `sha256` entries.
+- **Controlled Imagery Limitation:** Model metrics come exclusively from uniform background laboratory foliage images; no prospective field evaluation on rural KP smartphone photos has been conducted yet.
+- **Grounded Generation:** Advisories use local extractive synthesis with verbatim institutional citations; unverified chemical dosages are never generated.
 
 ---
 

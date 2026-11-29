@@ -57,7 +57,7 @@ EMBEDDING_MODEL_NAME = os.getenv(
 RAG_TOP_K_CHUNKS = int(os.getenv("RAG_TOP_K_CHUNKS", 3))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 500))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 50))
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "huggingface")
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "local_extractive")
 
 # Supported Languages
 SUPPORTED_LANGUAGES = ["en", "ur"]

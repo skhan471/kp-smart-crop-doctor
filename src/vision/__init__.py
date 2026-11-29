@@ -1,16 +1,40 @@
 """Computer Vision modules for leaf disease classification with transfer learning."""
 
-from src.vision.model import create_model, count_parameters, get_model_size_mb
+from src.vision.model import (
+    create_model,
+    count_parameters,
+    get_model_size_mb,
+    load_vision_checkpoint,
+    resolve_and_validate_class_mapping,
+)
 from src.vision.dataset import CropDataset, get_transforms, compute_class_weights
+from src.vision.preprocessing import (
+    PREPROCESS_RESIZE_SIZE,
+    PREPROCESS_CROP_SIZE,
+    coerce_rgb_pil,
+    crop_and_resize_pil,
+    get_eval_transforms,
+    preprocess_leaf_image,
+    get_preprocessing_metadata,
+)
 from src.vision.train import run_training_experiment, evaluate_model
 
 __all__ = [
     "create_model",
     "count_parameters",
     "get_model_size_mb",
+    "load_vision_checkpoint",
+    "resolve_and_validate_class_mapping",
     "CropDataset",
     "get_transforms",
     "compute_class_weights",
+    "PREPROCESS_RESIZE_SIZE",
+    "PREPROCESS_CROP_SIZE",
+    "coerce_rgb_pil",
+    "crop_and_resize_pil",
+    "get_eval_transforms",
+    "preprocess_leaf_image",
+    "get_preprocessing_metadata",
     "run_training_experiment",
     "evaluate_model",
 ]

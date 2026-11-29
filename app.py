@@ -29,8 +29,8 @@ import torch
 
 from src import config
 from src.utils import get_logger
-from src.explainability.evaluate_gradcam import load_trained_model
-from src.explainability.gradcam import predict_and_explain, load_label_encoder
+from src.vision.model import load_vision_checkpoint
+from src.explainability.gradcam import predict_and_explain
 from src.rag.generator import GroundedAdvisoryGenerator, StructuredAdvisory
 from src.app.demo_samples import DEMO_SAMPLES, get_demo_sample_keys, load_demo_image
 from src.app.ui_components import (
@@ -52,10 +52,12 @@ logger = get_logger(__name__)
 
 @st.cache_resource(show_spinner=False)
 def get_cached_vision_model():
-    """Load and cache the trained MobileNetV3-Large vision model on CPU."""
-    logger.info("Initializing cached MobileNetV3-Large model...")
-    model = load_trained_model(device=torch.device("cpu"))
-    class_names = load_label_encoder()
+    """Load and cache the trained MobileNetV3-Large model with checkpoint class_to_idx parity."""
+    logger.info("Initializing cached MobileNetV3-Large model with validated metadata...")
+    model, class_names, _, _ = load_vision_checkpoint(
+        checkpoint_path=config.MODELS_DIR / "best_crop_model.pt",
+        device=torch.device("cpu"),
+    )
     return model, class_names
 
 

@@ -13,15 +13,20 @@ import torchvision.transforms as transforms
 
 from src import config
 from src.utils import get_logger
+from src.vision.preprocessing import (
+    PREPROCESS_RESIZE_SIZE,
+    coerce_rgb_pil,
+    get_eval_transforms,
+)
 
 logger = get_logger(__name__)
 
 
 def get_transforms(split: str = "train", img_size: Tuple[int, int] = (224, 224)) -> transforms.Compose:
-    """Return reproducible torchvision transforms for train or val/test splits.
+    """Return reproducible torchvision transforms for train or val/test/infer splits.
 
     Args:
-        split: 'train', 'val', or 'test'.
+        split: 'train', 'val', 'test', or 'infer'.
         img_size: Target image dimensions (width, height), default (224, 224).
 
     Returns:
@@ -34,7 +39,7 @@ def get_transforms(split: str = "train", img_size: Tuple[int, int] = (224, 224))
 
     if split == "train":
         return transforms.Compose([
-            transforms.Resize((256, 256)),
+            transforms.Resize(PREPROCESS_RESIZE_SIZE),
             transforms.RandomResizedCrop(img_size, scale=(0.8, 1.0)),
             transforms.RandomHorizontalFlip(p=0.5),
             transforms.RandomRotation(degrees=15),
@@ -43,12 +48,7 @@ def get_transforms(split: str = "train", img_size: Tuple[int, int] = (224, 224))
             normalize,
         ])
     else:
-        return transforms.Compose([
-            transforms.Resize((256, 256)),
-            transforms.CenterCrop(img_size),
-            transforms.ToTensor(),
-            normalize,
-        ])
+        return get_eval_transforms(img_size=img_size, resize_size=PREPROCESS_RESIZE_SIZE)
 
 
 def load_or_create_label_encoder(manifest_csv: Path, output_json: Optional[Path] = None) -> Dict[str, int]:
@@ -131,7 +131,7 @@ class CropDataset(Dataset):
             else:
                 raise FileNotFoundError(f"Image not found: {file_path}")
 
-        image = Image.open(file_path).convert("RGB")
+        image = coerce_rgb_pil(file_path)
         label = self.class_to_idx[row["class_name"]]
 
         if self.transform is not None:

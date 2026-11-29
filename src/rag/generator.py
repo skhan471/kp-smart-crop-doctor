@@ -159,7 +159,12 @@ class LocalExtractiveSynthesizer:
 
 
 class GroundedAdvisoryGenerator:
-    """Master grounded advisory generator supporting English and Urdu."""
+    """Master grounded advisory generator supporting English and Urdu.
+
+    Runs deterministically via LocalExtractiveSynthesizer so advisories are constructed
+    directly from retrieved FAISS passages with verbatim provenance citations and zero
+    external generative LLM API calls (never invents unverified pesticide dosages).
+    """
 
     def __init__(
         self,
@@ -167,12 +172,22 @@ class GroundedAdvisoryGenerator:
         translator: Optional[AgriculturalTranslator] = None,
         provider: Optional[str] = None,
     ):
-        """Initialize generator with retriever, translator, and configured provider."""
+        """Initialize generator with retriever, translator, and deterministic extractive mode."""
         self.retriever = retriever or AgriculturalRetriever()
         self.translator = translator or AgriculturalTranslator()
-        self.provider_name = (provider or os.getenv("LLM_PROVIDER", config.LLM_PROVIDER)).lower()
+        requested_provider = (provider or os.getenv("LLM_PROVIDER", config.LLM_PROVIDER)).lower()
+        if requested_provider not in ("local", "local_extractive", "extractive"):
+            logger.warning(
+                f"LLM_PROVIDER='{requested_provider}' requested, but external generative LLM clients "
+                "are intentionally disabled to prevent pesticide dosage hallucinations; enforcing "
+                "deterministic 'local_extractive' mode."
+            )
+        self.provider_name = "local_extractive"
+        self.requested_provider = requested_provider
         self.synthesizer = LocalExtractiveSynthesizer()
-        logger.info(f"Initialized GroundedAdvisoryGenerator with provider '{self.provider_name}'.")
+        logger.info(
+            f"Initialized GroundedAdvisoryGenerator in deterministic '{self.provider_name}' mode."
+        )
 
     def generate_advisory(
         self,

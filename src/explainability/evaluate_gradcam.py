@@ -28,7 +28,7 @@ import torch
 
 from src import config
 from src.utils import get_logger
-from src.vision.model import create_model
+from src.vision.model import create_model, load_vision_checkpoint
 from src.explainability.gradcam import (
     GradCAM,
     predict_and_explain,
@@ -43,22 +43,8 @@ def load_trained_model(
     checkpoint_path: Path = config.MODELS_DIR / "best_crop_model.pt",
     device: torch.device = torch.device("cpu"),
 ) -> torch.nn.Module:
-    """Load the trained MobileNetV3-Large model from checkpoint."""
-    if not checkpoint_path.exists():
-        raise FileNotFoundError(f"Model checkpoint not found at: {checkpoint_path}")
-
-    logger.info(f"Loading trained model checkpoint from: {checkpoint_path}")
-    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
-
-    num_classes = checkpoint.get("num_classes", config.NUM_CLASSES)
-    backbone = checkpoint.get("backbone_name", config.DEFAULT_BACKBONE)
-
-    model = create_model(backbone_name=backbone, num_classes=num_classes, pretrained=False)
-    model.load_state_dict(checkpoint["model_state_dict"])
-    model.to(device)
-    model.eval()
-
-    logger.info(f"Loaded {backbone} (trained epoch {checkpoint.get('epoch')}) successfully.")
+    """Load the trained MobileNetV3-Large model with validated class_to_idx parity."""
+    model, _, _, _ = load_vision_checkpoint(checkpoint_path=checkpoint_path, device=device)
     return model
 
 

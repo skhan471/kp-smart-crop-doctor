@@ -21,6 +21,7 @@ from src import config
 from src.utils import set_seed, get_device, get_logger
 from src.vision.dataset import CropDataset, get_transforms, compute_class_weights
 from src.vision.model import create_model, count_parameters
+from src.vision.preprocessing import get_preprocessing_metadata
 from evaluation.metrics import compute_classification_metrics
 
 logger = get_logger(__name__)
@@ -266,7 +267,7 @@ def run_training_experiment(
             best_classifier_state = {k: v.cpu().clone() for k, v in model.classifier.state_dict().items()}
             patience_counter = 0
 
-            # Save full end-to-end model checkpoint (conv layers + trained classifier head)
+            # Save full end-to-end model checkpoint (conv layers + trained classifier head + class_to_idx parity)
             torch.save({
                 "epoch": epoch,
                 "backbone_name": backbone_name,
@@ -275,7 +276,10 @@ def run_training_experiment(
                 "val_accuracy": val_acc,
                 "val_loss": val_loss,
                 "class_names": class_names,
+                "class_to_idx": train_raw_dataset.class_to_idx,
+                "idx_to_class": {str(v): k for k, v in train_raw_dataset.class_to_idx.items()},
                 "num_classes": num_classes,
+                "preprocessing": get_preprocessing_metadata(),
                 "hyperparameters": {
                     "epochs": epochs,
                     "batch_size": batch_size,
@@ -303,7 +307,10 @@ def run_training_experiment(
         "val_accuracy": best_val_metrics["top1_accuracy"],
         "val_loss": history["val_loss"][best_epoch - 1],
         "class_names": class_names,
+        "class_to_idx": train_raw_dataset.class_to_idx,
+        "idx_to_class": {str(v): k for k, v in train_raw_dataset.class_to_idx.items()},
         "num_classes": num_classes,
+        "preprocessing": get_preprocessing_metadata(),
         "hyperparameters": {
             "epochs": epochs,
             "batch_size": batch_size,
