@@ -91,6 +91,25 @@ def format_citation(meta: Dict[str, Any]) -> str:
 SUPPORTED_CROPS = {"apple", "maize", "corn", "potato"}
 SUPPORTED_CROPS_UR = {"سیب", "مکئی", "آلو"}
 
+CROP_CANONICAL_ALIASES: Dict[str, str] = {
+    "apple": "Apple",
+    "apples": "Apple",
+    "سیب": "Apple",
+    "maize": "Maize",
+    "corn": "Maize",
+    "corn_(maize)": "Maize",
+    "corn (maize)": "Maize",
+    "مکئی": "Maize",
+    "potato": "Potato",
+    "potatoes": "Potato",
+    "آلو": "Potato",
+}
+
+COLOR_CONTEXT_WORDS = {
+    "spot", "spots", "lesion", "lesions", "pustule", "pustules",
+    "rust", "aecia", "color", "colour", "yellow", "bright", "reddish",
+}
+
 UNSUPPORTED_CROPS = {
     "wheat", "cotton", "sugarcane", "tobacco", "citrus", "orange",
     "lemon", "mango", "banana", "peach", "plum", "apricot",
@@ -121,30 +140,78 @@ UNSUPPORTED_CROPS_UR = {
 }
 
 
+def normalize_crop_name(crop_name: Optional[str]) -> Optional[str]:
+    """Normalize crop aliases (e.g. 'Corn_(maize)', 'corn', 'مکئی') to canonical KB crop labels."""
+    if not crop_name or not str(crop_name).strip():
+        return None
+    cleaned = str(crop_name).strip().lower()
+    if cleaned in CROP_CANONICAL_ALIASES:
+        return CROP_CANONICAL_ALIASES[cleaned]
+
+    tokens = re.findall(r"[a-zA-Z]+", cleaned)
+    matched_canonical = {CROP_CANONICAL_ALIASES[t] for t in tokens if t in CROP_CANONICAL_ALIASES}
+    if len(matched_canonical) == 1:
+        return next(iter(matched_canonical))
+
+    return str(crop_name).strip()
+
+
+def infer_crop_from_query(query: str) -> Optional[str]:
+    """Infer a unique canonical supported crop from an English or Urdu query string.
+
+    Returns the canonical crop name ('Apple', 'Maize', 'Potato') only if exactly one
+    supported crop is explicitly named in the query; returns None otherwise.
+    """
+    if not query or not query.strip():
+        return None
+
+    matched: set[str] = set()
+    words = re.findall(r"\b[a-zA-Z]+\b", query.lower())
+    for word in words:
+        if word in CROP_CANONICAL_ALIASES:
+            matched.add(CROP_CANONICAL_ALIASES[word])
+
+    for ur_term, canonical in (("سیب", "Apple"), ("مکئی", "Maize"), ("آلو", "Potato")):
+        if ur_term in query:
+            matched.add(canonical)
+
+    if len(matched) == 1:
+        return next(iter(matched))
+    return None
+
+
 def detect_out_of_scope_crop(query: str) -> Optional[str]:
     """Detect if a query explicitly targets an unsupported agricultural crop.
 
-    Supports both English and Urdu crop designations.
+    Supports both English and Urdu crop designations. Flags unsupported crops
+    even in mixed-crop questions, while disambiguating visual color descriptors
+    such as 'yellow-orange spots' on apple leaves.
 
     Args:
         query: User query string in English or Urdu.
 
     Returns:
-        Name of unsupported crop if detected without supported crops, otherwise None.
+        Name of unsupported crop if detected, otherwise None.
     """
     words = re.findall(r"\b[a-zA-Z]+\b", query.lower())
-    has_supported_en = any(c in words for c in SUPPORTED_CROPS)
+    has_supported_en = any(c in words for c in CROP_CANONICAL_ALIASES if c.isascii())
     has_supported_ur = any(c in query for c in SUPPORTED_CROPS_UR)
 
-    if not (has_supported_en or has_supported_ur):
-        # 1. Check English crop words
-        for word in words:
-            if word in UNSUPPORTED_CROPS:
-                return word.capitalize()
-        # 2. Check Urdu crop words
-        for ur_crop, en_crop in UNSUPPORTED_CROPS_UR.items():
-            if ur_crop in query:
-                return en_crop
+    # 1. Check English crop words (always reject unambiguous unsupported crops)
+    for word in words:
+        if word in UNSUPPORTED_CROPS:
+            if (
+                word == "orange"
+                and (has_supported_en or has_supported_ur)
+                and any(cw in words for cw in COLOR_CONTEXT_WORDS)
+            ):
+                continue
+            return word.capitalize()
+
+    # 2. Check Urdu crop words
+    for ur_crop, en_crop in UNSUPPORTED_CROPS_UR.items():
+        if ur_crop in query:
+            return en_crop
 
     return None
 
@@ -216,42 +283,33 @@ class AgriculturalRetriever:
                 applied_disease_filter=filter_disease_class,
             )
 
+        # Resolve canonical crop constraint: explicit filter takes precedence,
+        # otherwise infer a unique supported crop mentioned in the query.
+        effective_crop = normalize_crop_name(filter_crop) or infer_crop_from_query(query)
+
         # 1. Embed query
         query_vec = self.embedder.embed_query(query)
 
-        # 2. Fetch candidates from FAISS (fetch more if filters are active)
-        fetch_k = top_k * 4 if (filter_crop or filter_disease_class) else top_k
-        raw_results = self.vector_store.search(query_vec, top_k=fetch_k)
+        # 2. Hard metadata pre-filtering BEFORE FAISS top-k ranking
+        allowed_indices: Optional[List[int]] = None
+        if effective_crop or filter_disease_class:
+            allowed_indices = []
+            for idx, meta in enumerate(self.vector_store.chunks_metadata):
+                if effective_crop:
+                    if normalize_crop_name(meta.get("crop")) != effective_crop:
+                        continue
+                if filter_disease_class:
+                    if meta.get("disease_class") != filter_disease_class:
+                        continue
+                allowed_indices.append(idx)
 
-        if not raw_results:
-            return RetrievalResponse(
-                query=query,
-                status="information_unavailable",
-                message="No matching agricultural documents found in the local knowledge base.",
-                applied_crop_filter=filter_crop,
-                applied_disease_filter=filter_disease_class,
-            )
+        filtered_results = self.vector_store.search(
+            query_vec,
+            top_k=top_k,
+            allowed_indices=allowed_indices,
+        )
 
-        # 3. Apply metadata filters if provided
-        filtered_results = []
-        for meta, score in raw_results:
-            if filter_crop:
-                # Normalize crop names (e.g. 'Corn_(maize)' vs 'maize' or 'Maize')
-                crop_meta = meta.get("crop", "").lower()
-                crop_req = filter_crop.lower()
-                if crop_req not in crop_meta and crop_meta not in crop_req:
-                    continue
-
-            if filter_disease_class:
-                if meta.get("disease_class") != filter_disease_class:
-                    continue
-
-            filtered_results.append((meta, score))
-
-            if len(filtered_results) >= top_k:
-                break
-
-        # 4. Check confidence threshold guardrail
+        # 3. Check confidence threshold guardrail
         if not filtered_results or filtered_results[0][1] < self.min_similarity_threshold:
             logger.warning(
                 f"Query '{query}' produced low top similarity "
@@ -268,11 +326,11 @@ class AgriculturalRetriever:
                     "To prevent hazardous crop management, please consult your local KP Agriculture Extension "
                     "Officer or certified agronomist."
                 ),
-                applied_crop_filter=filter_crop,
+                applied_crop_filter=effective_crop,
                 applied_disease_filter=filter_disease_class,
             )
 
-        # 5. Format retrieved chunks with citations
+        # 4. Format retrieved chunks with citations
         retrieved_chunks = []
         for meta, score in filtered_results:
             citation_str = format_citation(meta)
@@ -299,6 +357,6 @@ class AgriculturalRetriever:
             query=query,
             chunks=retrieved_chunks,
             status="success",
-            applied_crop_filter=filter_crop,
+            applied_crop_filter=effective_crop,
             applied_disease_filter=filter_disease_class,
         )

@@ -36,6 +36,8 @@ from src.rag.retriever import (
     RetrievalResponse,
     format_citation,
     detect_out_of_scope_crop,
+    normalize_crop_name,
+    infer_crop_from_query,
 )
 
 
@@ -209,3 +211,95 @@ def test_empty_query_fallback(retriever_instance):
     resp_space = retriever_instance.retrieve("   ", top_k=3)
     assert resp_space.status == "information_unavailable"
     assert len(resp_space.chunks) == 0
+
+
+def test_canonical_crop_normalization_and_query_inference():
+    """Verify crop alias normalization and unambiguous query-level crop inference."""
+    assert normalize_crop_name("Corn_(maize)") == "Maize"
+    assert normalize_crop_name("corn") == "Maize"
+    assert normalize_crop_name("Maize") == "Maize"
+    assert normalize_crop_name("مکئی") == "Maize"
+    assert normalize_crop_name("potato") == "Potato"
+    assert normalize_crop_name("APPLE") == "Apple"
+    assert normalize_crop_name("pineapple") == "pineapple"
+
+    assert infer_crop_from_query("How to control gray leaf spot on corn?") == "Maize"
+    assert infer_crop_from_query("آلو کی بیماری کا علاج") == "Potato"
+    assert infer_crop_from_query("Preventative sprays for apple scab") == "Apple"
+    # Ambiguous generic or multi-crop query must not guess a single crop
+    assert infer_crop_from_query("How to control fungal leaf spot?") is None
+    assert infer_crop_from_query("Compare apple scab and potato blight") is None
+
+
+def test_mixed_crop_and_color_disambiguation():
+    """Verify unsupported crops fail closed even when mixed with a supported crop, while color words do not false-trigger."""
+    assert detect_out_of_scope_crop("Can maize fungicide treat wheat stripe rust?") == "Wheat"
+    assert detect_out_of_scope_crop("Does potato blight spray work on tomato leaves?") == "Tomato"
+    # Cedar apple rust visual color descriptors should remain allowed
+    assert detect_out_of_scope_crop("Why do yellow-orange spots appear on apple leaves?") is None
+    assert detect_out_of_scope_crop("Bright orange pustules on apple rust lesions") is None
+
+
+def test_vector_store_hard_prefiltering_before_topk():
+    """Verify FAISSVectorStore.search restricts search space BEFORE selecting top-k."""
+    store = FAISSVectorStore(dimension=4)
+    vectors = np.array(
+        [
+            [1.0, 0.0, 0.0, 0.0],  # idx 0: Apple (highest cosine with q)
+            [0.9, 0.1, 0.0, 0.0],  # idx 1: Potato
+            [0.4, 0.9, 0.0, 0.0],  # idx 2: Maize
+            [0.5, 0.85, 0.0, 0.0],  # idx 3: Maize
+        ],
+        dtype=np.float32,
+    )
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    metadata = [
+        {"crop": "Apple", "chunk_id": "a0"},
+        {"crop": "Potato", "chunk_id": "p1"},
+        {"crop": "Maize", "chunk_id": "m2"},
+        {"crop": "Maize", "chunk_id": "m3"},
+    ]
+    store.add_embeddings(vectors, metadata)
+
+    q = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+    maize_ids = [idx for idx, m in enumerate(metadata) if m["crop"] == "Maize"]
+    res = store.search(q, top_k=2, allowed_indices=maize_ids)
+    assert len(res) == 2
+    assert all(meta["crop"] == "Maize" for meta, _ in res)
+    assert store.search(q, top_k=2, allowed_indices=[]) == []
+
+
+@pytest.mark.parametrize(
+    "query,filter_crop,expected_crop",
+    [
+        # Generic ambiguous queries constrained via explicit crop filter (including aliases)
+        ("How to manage fungal leaf spot lesions?", "Maize", "Maize"),
+        ("How to manage fungal leaf spot lesions?", "Corn_(maize)", "Maize"),
+        ("How to manage fungal leaf spot lesions?", "Corn", "Maize"),
+        ("How to manage fungal leaf spot lesions?", "Potato", "Potato"),
+        ("How to manage fungal leaf spot lesions?", "Apple", "Apple"),
+        ("What fungicide spray schedule should be used?", "Maize", "Maize"),
+        ("What fungicide spray schedule should be used?", "Potato", "Potato"),
+        ("What fungicide spray schedule should be used?", "Apple", "Apple"),
+        ("Integrated disease management and crop rotation practices", "Maize", "Maize"),
+        ("Integrated disease management and crop rotation practices", "Potato", "Potato"),
+        ("Integrated disease management and crop rotation practices", "Apple", "Apple"),
+        ("How to prevent leaf blight and yield loss?", "Potato", "Potato"),
+        ("How to prevent leaf blight and yield loss?", "Corn", "Maize"),
+        ("Symptoms of rust pustules on foliage", "Apple", "Apple"),
+        ("Symptoms of rust pustules on foliage", "Maize", "Maize"),
+        # Unfiltered queries where crop is auto-inferred from the query text itself
+        ("Preventing blight outbreaks in maize fields", None, "Maize"),
+        ("Preventing blight outbreaks in potato fields", None, "Potato"),
+        ("Cultural practices for healthy apple orchards", None, "Apple"),
+    ],
+)
+def test_zero_cross_crop_leakage_regression(
+    retriever_instance, query, filter_crop, expected_crop
+):
+    """Ensure 0% cross-crop chunk contamination across ambiguous, alias, and inferred queries."""
+    resp = retriever_instance.retrieve(query, top_k=5, filter_crop=filter_crop)
+    assert resp.applied_crop_filter == expected_crop
+    for chunk in resp.chunks:
+        assert normalize_crop_name(chunk.crop) == expected_crop
+        assert expected_crop.lower() in chunk.crop.lower()

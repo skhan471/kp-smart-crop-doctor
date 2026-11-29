@@ -62,18 +62,25 @@ class FAISSVectorStore:
         self,
         query_vector: np.ndarray,
         top_k: int = 5,
+        allowed_indices: Optional[List[int]] = None,
     ) -> List[Tuple[Dict[str, Any], float]]:
         """Search index for the top-k most similar chunks.
 
         Args:
             query_vector: 1D or 2D numpy array with float32 values.
             top_k: Number of nearest neighbors to retrieve.
+            allowed_indices: Optional whitelist of FAISS vector IDs for strict
+                hard pre-filtering before top-k ranking.
 
         Returns:
             List of (chunk_metadata, cosine_similarity_score) tuples, sorted by score descending.
         """
-        if self.index.ntotal == 0:
-            logger.warning("Search attempted on an empty FAISS index.")
+        if self.index.ntotal == 0 or top_k <= 0:
+            if self.index.ntotal == 0:
+                logger.warning("Search attempted on an empty FAISS index.")
+            return []
+
+        if allowed_indices is not None and len(allowed_indices) == 0:
             return []
 
         # Ensure 2D shape (1, dimension)
@@ -82,8 +89,17 @@ class FAISSVectorStore:
         else:
             q_vec = query_vector.astype(np.float32)
 
-        actual_k = min(top_k, self.index.ntotal)
-        distances, indices = self.index.search(q_vec, actual_k)
+        if allowed_indices is not None:
+            valid_ids = [idx for idx in allowed_indices if 0 <= idx < self.index.ntotal]
+            if not valid_ids:
+                return []
+            sel = faiss.IDSelectorArray(np.asarray(valid_ids, dtype=np.int64))
+            params = faiss.SearchParameters(sel=sel)
+            actual_k = min(top_k, len(valid_ids))
+            distances, indices = self.index.search(q_vec, actual_k, params=params)
+        else:
+            actual_k = min(top_k, self.index.ntotal)
+            distances, indices = self.index.search(q_vec, actual_k)
 
         results = []
         for dist, idx in zip(distances[0], indices[0]):
