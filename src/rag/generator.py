@@ -17,6 +17,7 @@ from src.rag.retriever import (
     RetrievalResponse,
     RetrievedChunk,
     detect_out_of_scope_crop,
+    infer_crop_from_query,
 )
 from src.rag.translator import AgriculturalTranslator
 from src.vision.safety_rules import IPM_SAFETY_NOTICE_EN
@@ -43,6 +44,9 @@ class StructuredAdvisory:
     evidence_chunks_count: int = 0
     refusal_reason: Optional[str] = None
     safety_notice: str = IPM_SAFETY_NOTICE_EN
+    capability_tier: str = "vision_and_knowledge"
+    verification_badges: List[str] = field(default_factory=list)
+    agro_zone_applied: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -139,8 +143,26 @@ class LocalExtractiveSynthesizer:
         clean_crop_stage = crop_stage[0] if crop_stage else "Monitor foliage during humid vegetative and reproductive stages."
 
         uncertainty_note = (
-            "Guidance is strictly grounded in official Khyber Pakhtunkhwa extension and research publications. "
-            "Pesticide availability and regulations may vary by district; verify product registrations with local extension officers."
+            "Guidance is strictly grounded in retrieved agricultural extension records. "
+            "Check each source's verification badge and confirm pesticide registrations with local KP extension officers."
+        )
+        if retrieval_response.chunks and all(
+            c.verification_status == "needs_official_source_verification"
+            for c in retrieval_response.chunks
+        ):
+            uncertainty_note = (
+                "Guidance is extracted from legacy curated bulletins marked [needs_official_source_verification] "
+                "(stylized URLs flagged). Verify recommendations against primary PARC/ARI/CCRI bulletins and your KP extension officer."
+            )
+
+        ver_badges = list(
+            dict.fromkeys(
+                f"{c.source_authority}: {c.verification_status} ({c.source_url_or_ref})"
+                for c in chunks
+            )
+        )
+        cap_tier = retrieval_response.capability_tier or (
+            chunks[0].capability_tier if chunks else "knowledge_only"
         )
 
         return StructuredAdvisory(
@@ -157,6 +179,9 @@ class LocalExtractiveSynthesizer:
             language="en",
             direction="ltr",
             evidence_chunks_count=len(chunks),
+            capability_tier=cap_tier,
+            verification_badges=ver_badges,
+            agro_zone_applied=retrieval_response.applied_agro_zone_filter,
         )
 
 
@@ -199,6 +224,8 @@ class GroundedAdvisoryGenerator:
         confidence: Optional[float] = None,
         language: str = "en",
         top_k: int = config.RAG_TOP_K_CHUNKS,
+        agro_zone: Optional[str] = None,
+        topic: Optional[str] = None,
     ) -> StructuredAdvisory:
         """Execute grounded generation pipeline for a diagnostic or agronomic query.
 
@@ -209,12 +236,15 @@ class GroundedAdvisoryGenerator:
             confidence: Optional vision prediction confidence score.
             language: 'en' for English or 'ur' for Urdu.
             top_k: Number of evidence chunks to retrieve.
+            agro_zone: Optional KP agro-ecological zone filter.
+            topic: Optional agronomic topic filter.
 
         Returns:
             StructuredAdvisory instance.
         """
-        # 1. Check for explicit unsupported crop guardrail in query
-        out_of_scope_crop = detect_out_of_scope_crop(query)
+        # 1. Check for explicit out-of-scope or uningested crop guardrail
+        indexed_crops = self.retriever.get_indexed_crops()
+        out_of_scope_crop = detect_out_of_scope_crop(query, indexed_crops=indexed_crops)
         if out_of_scope_crop:
             refusal_text = (
                 f"The crop '{out_of_scope_crop}' is outside the supported 11-class diagnostic domain "
@@ -236,6 +266,8 @@ class GroundedAdvisoryGenerator:
                 direction="rtl" if language == "ur" else "ltr",
                 evidence_chunks_count=0,
                 refusal_reason=refusal_text,
+                capability_tier="knowledge_only",
+                agro_zone_applied=agro_zone,
             )
             if language == "ur":
                 advisory.disease = f"غیر معاون فصل: {out_of_scope_crop}"
@@ -244,13 +276,16 @@ class GroundedAdvisoryGenerator:
                 advisory.safety_notice = self.translator.translate_to_urdu(advisory.safety_notice)
             return advisory
 
-        # 2. Cross-Lingual Query Preparation: translate Urdu query to English for retrieval
+        # 2. Cross-Lingual Query Preparation: preserve explicit crop terms across translations
+        query_crop = infer_crop_from_query(query)
         is_urdu_query = bool(re.search(r"[\u0600-\u06FF]", query))
         if is_urdu_query:
             translated_en = self.translator.translate_to_english(query)
             if crop and disease_class:
                 clean_disease = disease_class.replace("___", " ").replace("_", " ")
                 retrieval_query = f"{crop} {clean_disease}: {translated_en}".strip()
+            elif query_crop and query_crop.lower() not in translated_en.lower():
+                retrieval_query = f"{query_crop}: {translated_en}".strip()
             else:
                 retrieval_query = translated_en
         else:
@@ -260,12 +295,14 @@ class GroundedAdvisoryGenerator:
             else:
                 retrieval_query = query
 
-        # 3. Retrieve evidence from knowledge base
+        # 3. Retrieve evidence from knowledge base (Hybrid Dense + BM25 + Hard Filters)
         retrieval_response = self.retriever.retrieve(
             query=retrieval_query,
             top_k=top_k,
             filter_crop=crop,
             filter_disease_class=disease_class,
+            filter_agro_zone=agro_zone,
+            filter_topic=topic,
         )
 
         # 4. Check for abstention / information unavailable from retriever
@@ -286,6 +323,8 @@ class GroundedAdvisoryGenerator:
                 direction="rtl" if language == "ur" else "ltr",
                 evidence_chunks_count=0,
                 refusal_reason=abstain_msg,
+                capability_tier=retrieval_response.capability_tier or "knowledge_only",
+                agro_zone_applied=agro_zone,
             )
             if language == "ur":
                 advisory.uncertainty_limitations = self.translator.translate_to_urdu(abstain_msg)
@@ -321,7 +360,7 @@ class GroundedAdvisoryGenerator:
         ur_uncertainty = self.translator.translate_to_urdu(en.uncertainty_limitations)
         ur_safety_notice = self.translator.translate_to_urdu(en.safety_notice)
 
-        # Source citations are kept intact in original citation format
+        # Source citations and verification badges kept intact
         return StructuredAdvisory(
             disease=ur_disease,
             confidence=en.confidence,
@@ -338,4 +377,7 @@ class GroundedAdvisoryGenerator:
             evidence_chunks_count=en.evidence_chunks_count,
             refusal_reason=self.translator.translate_to_urdu(en.refusal_reason) if en.refusal_reason else None,
             safety_notice=ur_safety_notice,
+            capability_tier=en.capability_tier,
+            verification_badges=list(en.verification_badges),
+            agro_zone_applied=en.agro_zone_applied,
         )

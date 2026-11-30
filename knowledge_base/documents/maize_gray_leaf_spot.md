@@ -1,18 +1,30 @@
 ---
-title: "Management of Gray Leaf Spot (Cercospora zeae-maydis) in Maize in Khyber Pakhtunkhwa"
-doc_id: "KP-AGRI-MAI-001"
-organization: "Cereal Crops Research Institute (CCRI) Pirsabak Nowshera & PARC National Maize Program"
-author: "Plant Pathology Section, CCRI Pirsabak"
-publication_date: "2023-05"
-source_url: "https://ccri.gov.pk/maize-pathology/gray-leaf-spot-advisory"
-crop: "Maize"
-disease: "Gray Leaf Spot"
-disease_class: "Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot"
-pathogen: "Cercospora zeae-maydis"
-region: "Khyber Pakhtunkhwa (Peshawar Valley, Swabi, Mardan, Hazara, Swat), Pakistan"
-retrieval_date: "2026-09-30"
-license: "Government of Khyber Pakhtunkhwa Cereal Research Publication (Open Public Domain)"
-language: "en"
+title: Management of Gray Leaf Spot (Cercospora zeae-maydis) in Maize in Khyber Pakhtunkhwa
+doc_id: KP-AGRI-MAI-001
+organization: Cereal Crops Research Institute (CCRI) Pirsabak Nowshera & PARC National
+  Maize Program
+author: Plant Pathology Section, CCRI Pirsabak
+publication_date: 2023-05
+source_url: https://ccri.gov.pk/maize-pathology/gray-leaf-spot-advisory
+crop: Maize
+disease: Gray Leaf Spot
+disease_class: Corn_(maize)___Cercospora_leaf_spot Gray_leaf_spot
+pathogen: Cercospora zeae-maydis
+region: Khyber Pakhtunkhwa (Peshawar Valley, Swabi, Mardan, Hazara, Swat), Pakistan
+retrieval_date: '2026-09-30'
+license: Government of Khyber Pakhtunkhwa Cereal Research Publication (Open Public
+  Domain)
+language: en
+capability_tier: vision_and_knowledge
+topic: disease
+agro_zone:
+- peshawar_valley
+- mardan_swabi
+- swat_malakand
+season: kharif
+source_authority: LEGACY_CURATED
+source_url_or_ref: UNVERIFIED_LEGACY
+verification_status: needs_official_source_verification
 ---
 
 # Gray Leaf Spot (Cercospora zeae-maydis) in Maize: Identification, Epidemiology, and Integrated Management

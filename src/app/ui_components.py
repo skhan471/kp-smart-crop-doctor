@@ -468,6 +468,30 @@ def render_structured_advisory(advisory: StructuredAdvisory, language: str = "en
 
     with t1:
         st.markdown(f"### {advisory.disease}")
+        cap_tier = getattr(advisory, "capability_tier", "vision_and_knowledge")
+        tier_lbl = (
+            ("🔬 کیمرہ + علمی رہنمائی (معاون فصل)" if is_ur else "🔬 Capability Tier: Camera + Knowledge Advisory")
+            if cap_tier == "vision_and_knowledge"
+            else ("📘 صرف علمی رہنمائی (تصویری تشخیص دستیاب نہیں)" if is_ur else "📘 Capability Tier: Knowledge Advisory Only (No Image Model)")
+        )
+        badges = getattr(advisory, "verification_badges", []) or []
+        needs_ver = any("needs_official_source_verification" in b or "UNVERIFIED_LEGACY" in b for b in badges)
+        ver_lbl = (
+            ("⚠️ ماخذ کی سرکاری تصدیق باقی ہے (UNVERIFIED_LEGACY)" if is_ur else "⚠️ Source Status: UNVERIFIED_LEGACY (Needs Official Verification)")
+            if needs_ver
+            else ("✅ تصدیق شدہ سرکاری/ماہرِ زراعت ماخذ" if is_ur else "✅ Source Status: Verified / Agronomist Reviewed")
+        )
+        zone_txt = getattr(advisory, "agro_zone_applied", None)
+        zone_html = (
+            f" &nbsp;|&nbsp; <span class='citation-tag'>KP Zone: {escape_html(zone_txt)}</span>"
+            if zone_txt and zone_txt != "all_kp"
+            else ""
+        )
+        st.markdown(
+            f"<div style='margin-bottom: 10px;'><span class='metric-badge-high'>{escape_html(tier_lbl)}</span> "
+            f"<span class='metric-badge-warning'>{escape_html(ver_lbl)}</span>{zone_html}</div>",
+            unsafe_allow_html=True,
+        )
         if advisory.likely_cause:
             safe_cause_lbl = escape_html("پیتھوجن / حیاتیاتی سبب:" if is_ur else "Pathogen / Biological Cause:")
             safe_cause_val = escape_html(advisory.likely_cause)
@@ -531,18 +555,21 @@ def render_followup_qa(
     context_crop: Optional[str] = None,
     context_disease: Optional[str] = None,
     language: str = "en",
+    context_agro_zone: Optional[str] = None,
 ) -> None:
-    """Render interactive follow-up Q&A assistant grounded in RAG with scope guardrails."""
+    """Render interactive follow-up Q&A assistant grounded in RAG with scope & tier guardrails."""
     is_ur = (language == "ur")
+    from src.rag.retriever import infer_crop_from_query, normalize_crop_name
 
     st.markdown("---")
     st.markdown(
-        f"### {'💬 فالو اپ زرعی سوالات پوچھیں' if is_ur else '💬 Follow-up Agricultural Advisory Q&A'}"
+        f"### {'💬 فالو اپ زرعی سوالات پوچھیں' if is_ur else '💬 Follow-up & Knowledge-Tier Agronomic Q&A'}"
     )
+    indexed_sorted = ", ".join(sorted(generator.retriever.get_indexed_crops())) or "Apple, Maize, Potato"
     st.caption(
-        "سیب، مکئی یا آلو سے متعلق سوال پوچھیں۔ دیگر فصلیں خودکار سیکیورٹی گارڈریل کے تحت مسترد کر دی جائیں گی۔"
+        f"دستیاب علمی فصلیں ({indexed_sorted}) — دیگر غیر مصدقہ فصلوں پر نظام محفوظ انداز میں معذرت ظاہر کرے گا۔"
         if is_ur
-        else "Ask follow-up agronomic questions grounded in curated KP knowledge. Questions outside supported crops (Apple, Maize, Potato) will be safely rejected."
+        else f"Currently indexed KB crops: {indexed_sorted}. Questions outside indexed/verified bulletins will safely abstain."
     )
 
     # Pre-canned suggested query buttons
@@ -550,13 +577,13 @@ def render_followup_qa(
         [
             "اس بیماری کے لیے کیڑے مار ادویات کے متبادل کون سے طریقے ہیں؟",
             "کونپلیں نکلنے کے مرحلے پر کیا حفاظتی سپرے تجویز کی جاتی ہے؟",
-            "گندم کے زنگ کی دوا کیا ہے؟ (غیر معاون فصل ٹیسٹ)",
+            "گندم کے زنگ کی دوا کیا ہے؟ (غیر مصدقہ/غیر شامل فصل ٹیسٹ)",
         ]
         if is_ur
         else [
             f"What certified seed practices prevent {context_disease or 'this condition'}?",
             f"What are the organic sanitation steps for {context_crop or 'this crop'}?",
-            "What fungicide cures wheat yellow rust? (Out-of-Scope Test)",
+            "What fungicide cures wheat yellow rust? (Capability / Out-of-Scope Test)",
         ]
     )
 
@@ -568,7 +595,7 @@ def render_followup_qa(
                 selected_suggestion = sq
 
     # Text input
-    input_placeholder = "اپنا زرعی سوال یہاں درج کریں..." if is_ur else "Enter your agronomic question here..."
+    input_placeholder = "اپنا زرعی سوال یہاں درج کریں..." if is_ur else "Enter your agronomic question in English, Urdu, or Roman Urdu..."
     user_query = st.text_input(
         "سوال (Question):" if is_ur else "Agronomic Question:",
         value=selected_suggestion or "",
@@ -581,13 +608,23 @@ def render_followup_qa(
             st.warning("براہ کرم سوال درج کریں۔" if is_ur else "Please enter a question.")
             return
 
-        with st.spinner("تصدیق شدہ علمی ذخیرے سے تلاش جاری ہے..." if is_ur else "Retrieving verified agronomic evidence..."):
+        explicit_crop = infer_crop_from_query(user_query)
+        norm_ctx_crop = normalize_crop_name(context_crop)
+        if explicit_crop and norm_ctx_crop and explicit_crop != norm_ctx_crop:
+            target_crop = explicit_crop
+            target_disease = None
+        else:
+            target_crop = context_crop
+            target_disease = context_disease
+
+        with st.spinner("تصدیق شدہ علمی ذخیرے سے تلاش جاری ہے..." if is_ur else "Retrieving grounded agronomic evidence..."):
             qa_advisory = generator.generate_advisory(
                 query=user_query,
-                crop=context_crop,
-                disease_class=context_disease,
+                crop=target_crop,
+                disease_class=target_disease,
                 confidence=None,
                 language=language,
+                agro_zone=context_agro_zone,
             )
 
         if qa_advisory.status == "information_unavailable":

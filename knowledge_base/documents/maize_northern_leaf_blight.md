@@ -1,18 +1,31 @@
 ---
-title: "Management of Northern Corn Leaf Blight (Exserohilum turcicum) in Khyber Pakhtunkhwa"
-doc_id: "KP-AGRI-MAI-003"
-organization: "Cereal Crops Research Institute (CCRI) Pirsabak Nowshera & CABI Plantwise Pakistan"
-author: "Plant Pathology Division, CCRI Pirsabak & University of Agriculture Peshawar"
-publication_date: "2023-06"
-source_url: "https://ccri.gov.pk/maize-pathology/northern-corn-leaf-blight-advisory"
-crop: "Maize"
-disease: "Northern Leaf Blight"
-disease_class: "Corn_(maize)___Northern_Leaf_Blight"
-pathogen: "Exserohilum turcicum (syn. Helminthosporium turcicum, teleomorph Setosphaeria turcica)"
-region: "Khyber Pakhtunkhwa (Nowshera, Charsadda, Mardan, Swabi, Mansehra, Swat), Pakistan"
-retrieval_date: "2026-09-30"
-license: "Government of Khyber Pakhtunkhwa Cereal Research Publication (Open Public Domain)"
-language: "en"
+title: Management of Northern Corn Leaf Blight (Exserohilum turcicum) in Khyber Pakhtunkhwa
+doc_id: KP-AGRI-MAI-003
+organization: Cereal Crops Research Institute (CCRI) Pirsabak Nowshera & CABI Plantwise
+  Pakistan
+author: Plant Pathology Division, CCRI Pirsabak & University of Agriculture Peshawar
+publication_date: 2023-06
+source_url: https://ccri.gov.pk/maize-pathology/northern-corn-leaf-blight-advisory
+crop: Maize
+disease: Northern Leaf Blight
+disease_class: Corn_(maize)___Northern_Leaf_Blight
+pathogen: Exserohilum turcicum (syn. Helminthosporium turcicum, teleomorph Setosphaeria
+  turcica)
+region: Khyber Pakhtunkhwa (Nowshera, Charsadda, Mardan, Swabi, Mansehra, Swat), Pakistan
+retrieval_date: '2026-09-30'
+license: Government of Khyber Pakhtunkhwa Cereal Research Publication (Open Public
+  Domain)
+language: en
+capability_tier: vision_and_knowledge
+topic: disease
+agro_zone:
+- peshawar_valley
+- mardan_swabi
+- swat_malakand
+season: kharif
+source_authority: LEGACY_CURATED
+source_url_or_ref: UNVERIFIED_LEGACY
+verification_status: needs_official_source_verification
 ---
 
 # Northern Corn Leaf Blight (Exserohilum turcicum): Diagnostic Identification, Epidemiology, and Control

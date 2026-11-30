@@ -1,18 +1,29 @@
 ---
-title: "Management of Cedar Apple Rust (Gymnosporangium juniperi-virginianae) on Apples in Khyber Pakhtunkhwa"
-doc_id: "KP-AGRI-APP-003"
-organization: "Plant Pathology Section, ARI Tarnab Peshawar & University of Agriculture Peshawar"
-author: "Directorate General of Agricultural Research KP"
-publication_date: "2023-08"
-source_url: "https://agrikp.gov.pk/crop-protection/cedar-apple-rust-advisory"
-crop: "Apple"
-disease: "Cedar Apple Rust"
-disease_class: "Apple___Cedar_apple_rust"
-pathogen: "Gymnosporangium juniperi-virginianae"
-region: "Khyber Pakhtunkhwa (Swat, Dir, Hazara Division), Pakistan"
-retrieval_date: "2026-09-30"
-license: "Government of Khyber Pakhtunkhwa Agricultural Extension Advisory (Open Public Domain)"
-language: "en"
+title: Management of Cedar Apple Rust (Gymnosporangium juniperi-virginianae) on Apples
+  in Khyber Pakhtunkhwa
+doc_id: KP-AGRI-APP-003
+organization: Plant Pathology Section, ARI Tarnab Peshawar & University of Agriculture
+  Peshawar
+author: Directorate General of Agricultural Research KP
+publication_date: 2023-08
+source_url: https://agrikp.gov.pk/crop-protection/cedar-apple-rust-advisory
+crop: Apple
+disease: Cedar Apple Rust
+disease_class: Apple___Cedar_apple_rust
+pathogen: Gymnosporangium juniperi-virginianae
+region: Khyber Pakhtunkhwa (Swat, Dir, Hazara Division), Pakistan
+retrieval_date: '2026-09-30'
+license: Government of Khyber Pakhtunkhwa Agricultural Extension Advisory (Open Public
+  Domain)
+language: en
+capability_tier: vision_and_knowledge
+topic: disease
+agro_zone:
+- swat_malakand
+season: perennial
+source_authority: LEGACY_CURATED
+source_url_or_ref: UNVERIFIED_LEGACY
+verification_status: needs_official_source_verification
 ---
 
 # Cedar Apple Rust (Gymnosporangium juniperi-virginianae): Biology, Foliar Symptoms, and Control

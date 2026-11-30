@@ -3,7 +3,11 @@
   "project": "KP Smart Crop Doctor",
   "curation_date": "2026-09-30",
   "total_documents": 11,
-  "crops_covered": ["Apple", "Corn_(maize)", "Potato"],
+  "crops_covered": [
+    "Apple",
+    "Corn_(maize)",
+    "Potato"
+  ],
   "documents": [
     {
       "doc_id": "KP-AGRI-APP-001",
@@ -22,10 +26,25 @@
       "language": "en",
       "retrieval_date": "2026-09-30",
       "categories": [
-        "disease_identification", "symptoms", "causes_pathogens", "prevention",
-        "cultural_practices", "integrated_disease_management", "treatment_control",
-        "crop_stage_guidance", "safety_usage_notes"
-      ]
+        "disease_identification",
+        "symptoms",
+        "causes_pathogens",
+        "prevention",
+        "cultural_practices",
+        "integrated_disease_management",
+        "treatment_control",
+        "crop_stage_guidance",
+        "safety_usage_notes"
+      ],
+      "capability_tier": "vision_and_knowledge",
+      "topic": "disease",
+      "agro_zone": [
+        "swat_malakand"
+      ],
+      "season": "perennial",
+      "source_authority": "LEGACY_CURATED",
+      "source_url_or_ref": "UNVERIFIED_LEGACY",
+      "verification_status": "needs_official_source_verification"
     },
     {
       "doc_id": "KP-AGRI-APP-002",
@@ -44,10 +63,25 @@
       "language": "en",
       "retrieval_date": "2026-09-30",
       "categories": [
-        "disease_identification", "symptoms", "causes_pathogens", "prevention",
-        "cultural_practices", "integrated_disease_management", "treatment_control",
-        "crop_stage_guidance", "safety_usage_notes"
-      ]
+        "disease_identification",
+        "symptoms",
+        "causes_pathogens",
+        "prevention",
+        "cultural_practices",
+        "integrated_disease_management",
+        "treatment_control",
+        "crop_stage_guidance",
+        "safety_usage_notes"
+      ],
+      "capability_tier": "vision_and_knowledge",
+      "topic": "disease",
+      "agro_zone": [
+        "swat_malakand"
+      ],
+      "season": "perennial",
+      "source_authority": "LEGACY_CURATED",
+      "source_url_or_ref": "UNVERIFIED_LEGACY",
+      "verification_status": "needs_official_source_verification"
     },
     {
       "doc_id": "KP-AGRI-APP-003",
@@ -66,10 +100,25 @@
       "language": "en",
       "retrieval_date": "2026-09-30",
       "categories": [
-        "disease_identification", "symptoms", "causes_pathogens", "prevention",
-        "cultural_practices", "integrated_disease_management", "treatment_control",
-        "crop_stage_guidance", "safety_usage_notes"
-      ]
+        "disease_identification",
+        "symptoms",
+        "causes_pathogens",
+        "prevention",
+        "cultural_practices",
+        "integrated_disease_management",
+        "treatment_control",
+        "crop_stage_guidance",
+        "safety_usage_notes"
+      ],
+      "capability_tier": "vision_and_knowledge",
+      "topic": "disease",
+      "agro_zone": [
+        "swat_malakand"
+      ],
+      "season": "perennial",
+      "source_authority": "LEGACY_CURATED",
+      "source_url_or_ref": "UNVERIFIED_LEGACY",
+      "verification_status": "needs_official_source_verification"
     },
     {
       "doc_id": "KP-AGRI-APP-004",
@@ -88,10 +137,25 @@
       "language": "en",
       "retrieval_date": "2026-09-30",
       "categories": [
-        "disease_identification", "symptoms", "causes_pathogens", "prevention",
-        "cultural_practices", "integrated_disease_management", "treatment_control",
-        "crop_stage_guidance", "safety_usage_notes"
-      ]
+        "disease_identification",
+        "symptoms",
+        "causes_pathogens",
+        "prevention",
+        "cultural_practices",
+        "integrated_disease_management",
+        "treatment_control",
+        "crop_stage_guidance",
+        "safety_usage_notes"
+      ],
+      "capability_tier": "vision_and_knowledge",
+      "topic": "general_management",
+      "agro_zone": [
+        "swat_malakand"
+      ],
+      "season": "perennial",
+      "source_authority": "LEGACY_CURATED",
+      "source_url_or_ref": "UNVERIFIED_LEGACY",
+      "verification_status": "needs_official_source_verification"
     },
     {
       "doc_id": "KP-AGRI-MAI-001",
@@ -110,10 +174,27 @@
       "language": "en",
       "retrieval_date": "2026-09-30",
       "categories": [
-        "disease_identification", "symptoms", "causes_pathogens", "prevention",
-        "cultural_practices", "integrated_disease_management", "treatment_control",
-        "crop_stage_guidance", "safety_usage_notes"
-      ]
+        "disease_identification",
+        "symptoms",
+        "causes_pathogens",
+        "prevention",
+        "cultural_practices",
+        "integrated_disease_management",
+        "treatment_control",
+        "crop_stage_guidance",
+        "safety_usage_notes"
+      ],
+      "capability_tier": "vision_and_knowledge",
+      "topic": "disease",
+      "agro_zone": [
+        "peshawar_valley",
+        "mardan_swabi",
+        "swat_malakand"
+      ],
+      "season": "kharif",
+      "source_authority": "LEGACY_CURATED",
+      "source_url_or_ref": "UNVERIFIED_LEGACY",
+      "verification_status": "needs_official_source_verification"
     },
     {
       "doc_id": "KP-AGRI-MAI-002",
@@ -132,10 +213,27 @@
       "language": "en",
       "retrieval_date": "2026-09-30",
       "categories": [
-        "disease_identification", "symptoms", "causes_pathogens", "prevention",
-        "cultural_practices", "integrated_disease_management", "treatment_control",
-        "crop_stage_guidance", "safety_usage_notes"
-      ]
+        "disease_identification",
+        "symptoms",
+        "causes_pathogens",
+        "prevention",
+        "cultural_practices",
+        "integrated_disease_management",
+        "treatment_control",
+        "crop_stage_guidance",
+        "safety_usage_notes"
+      ],
+      "capability_tier": "vision_and_knowledge",
+      "topic": "disease",
+      "agro_zone": [
+        "peshawar_valley",
+        "mardan_swabi",
+        "swat_malakand"
+      ],
+      "season": "kharif",
+      "source_authority": "LEGACY_CURATED",
+      "source_url_or_ref": "UNVERIFIED_LEGACY",
+      "verification_status": "needs_official_source_verification"
     },
     {
       "doc_id": "KP-AGRI-MAI-003",
@@ -154,10 +252,27 @@
       "language": "en",
       "retrieval_date": "2026-09-30",
       "categories": [
-        "disease_identification", "symptoms", "causes_pathogens", "prevention",
-        "cultural_practices", "integrated_disease_management", "treatment_control",
-        "crop_stage_guidance", "safety_usage_notes"
-      ]
+        "disease_identification",
+        "symptoms",
+        "causes_pathogens",
+        "prevention",
+        "cultural_practices",
+        "integrated_disease_management",
+        "treatment_control",
+        "crop_stage_guidance",
+        "safety_usage_notes"
+      ],
+      "capability_tier": "vision_and_knowledge",
+      "topic": "disease",
+      "agro_zone": [
+        "peshawar_valley",
+        "mardan_swabi",
+        "swat_malakand"
+      ],
+      "season": "kharif",
+      "source_authority": "LEGACY_CURATED",
+      "source_url_or_ref": "UNVERIFIED_LEGACY",
+      "verification_status": "needs_official_source_verification"
     },
     {
       "doc_id": "KP-AGRI-MAI-004",
@@ -176,10 +291,28 @@
       "language": "en",
       "retrieval_date": "2026-09-30",
       "categories": [
-        "disease_identification", "symptoms", "causes_pathogens", "prevention",
-        "cultural_practices", "integrated_disease_management", "treatment_control",
-        "crop_stage_guidance", "safety_usage_notes"
-      ]
+        "disease_identification",
+        "symptoms",
+        "causes_pathogens",
+        "prevention",
+        "cultural_practices",
+        "integrated_disease_management",
+        "treatment_control",
+        "crop_stage_guidance",
+        "safety_usage_notes"
+      ],
+      "capability_tier": "vision_and_knowledge",
+      "topic": "general_management",
+      "agro_zone": [
+        "peshawar_valley",
+        "mardan_swabi",
+        "swat_malakand",
+        "di_khan"
+      ],
+      "season": "kharif",
+      "source_authority": "LEGACY_CURATED",
+      "source_url_or_ref": "UNVERIFIED_LEGACY",
+      "verification_status": "needs_official_source_verification"
     },
     {
       "doc_id": "KP-AGRI-POT-001",
@@ -198,10 +331,27 @@
       "language": "en",
       "retrieval_date": "2026-09-30",
       "categories": [
-        "disease_identification", "symptoms", "causes_pathogens", "prevention",
-        "cultural_practices", "integrated_disease_management", "treatment_control",
-        "crop_stage_guidance", "safety_usage_notes"
-      ]
+        "disease_identification",
+        "symptoms",
+        "causes_pathogens",
+        "prevention",
+        "cultural_practices",
+        "integrated_disease_management",
+        "treatment_control",
+        "crop_stage_guidance",
+        "safety_usage_notes"
+      ],
+      "capability_tier": "vision_and_knowledge",
+      "topic": "disease",
+      "agro_zone": [
+        "peshawar_valley",
+        "mardan_swabi",
+        "swat_malakand"
+      ],
+      "season": "all",
+      "source_authority": "LEGACY_CURATED",
+      "source_url_or_ref": "UNVERIFIED_LEGACY",
+      "verification_status": "needs_official_source_verification"
     },
     {
       "doc_id": "KP-AGRI-POT-002",
@@ -220,10 +370,27 @@
       "language": "en",
       "retrieval_date": "2026-09-30",
       "categories": [
-        "disease_identification", "symptoms", "causes_pathogens", "prevention",
-        "cultural_practices", "integrated_disease_management", "treatment_control",
-        "crop_stage_guidance", "safety_usage_notes"
-      ]
+        "disease_identification",
+        "symptoms",
+        "causes_pathogens",
+        "prevention",
+        "cultural_practices",
+        "integrated_disease_management",
+        "treatment_control",
+        "crop_stage_guidance",
+        "safety_usage_notes"
+      ],
+      "capability_tier": "vision_and_knowledge",
+      "topic": "disease",
+      "agro_zone": [
+        "peshawar_valley",
+        "mardan_swabi",
+        "swat_malakand"
+      ],
+      "season": "all",
+      "source_authority": "LEGACY_CURATED",
+      "source_url_or_ref": "UNVERIFIED_LEGACY",
+      "verification_status": "needs_official_source_verification"
     },
     {
       "doc_id": "KP-AGRI-POT-003",
@@ -242,10 +409,27 @@
       "language": "en",
       "retrieval_date": "2026-09-30",
       "categories": [
-        "disease_identification", "symptoms", "causes_pathogens", "prevention",
-        "cultural_practices", "integrated_disease_management", "treatment_control",
-        "crop_stage_guidance", "safety_usage_notes"
-      ]
+        "disease_identification",
+        "symptoms",
+        "causes_pathogens",
+        "prevention",
+        "cultural_practices",
+        "integrated_disease_management",
+        "treatment_control",
+        "crop_stage_guidance",
+        "safety_usage_notes"
+      ],
+      "capability_tier": "vision_and_knowledge",
+      "topic": "general_management",
+      "agro_zone": [
+        "peshawar_valley",
+        "mardan_swabi",
+        "swat_malakand"
+      ],
+      "season": "all",
+      "source_authority": "LEGACY_CURATED",
+      "source_url_or_ref": "UNVERIFIED_LEGACY",
+      "verification_status": "needs_official_source_verification"
     }
   ]
 }

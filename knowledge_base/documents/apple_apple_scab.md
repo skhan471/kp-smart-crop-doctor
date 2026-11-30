@@ -1,18 +1,28 @@
 ---
-title: "Management of Apple Scab (Venturia inaequalis) in Khyber Pakhtunkhwa"
-doc_id: "KP-AGRI-APP-001"
-organization: "Agriculture Research Institute (ARI) Tarnab, Peshawar & KP Department of Agriculture Extension"
-author: "Plant Pathology Section, ARI Tarnab & Swat Fruit Research Station"
-publication_date: "2023-04"
-source_url: "https://agrikp.gov.pk/crop-protection/apple-scab-advisory"
-crop: "Apple"
-disease: "Apple Scab"
-disease_class: "Apple___Apple_scab"
-pathogen: "Venturia inaequalis"
-region: "Khyber Pakhtunkhwa (Swat, Upper Dir, Chitral, Abbottabad), Pakistan"
-retrieval_date: "2026-09-30"
-license: "Government of Khyber Pakhtunkhwa Agricultural Extension Advisory (Open Public Domain)"
-language: "en"
+title: Management of Apple Scab (Venturia inaequalis) in Khyber Pakhtunkhwa
+doc_id: KP-AGRI-APP-001
+organization: Agriculture Research Institute (ARI) Tarnab, Peshawar & KP Department
+  of Agriculture Extension
+author: Plant Pathology Section, ARI Tarnab & Swat Fruit Research Station
+publication_date: 2023-04
+source_url: https://agrikp.gov.pk/crop-protection/apple-scab-advisory
+crop: Apple
+disease: Apple Scab
+disease_class: Apple___Apple_scab
+pathogen: Venturia inaequalis
+region: Khyber Pakhtunkhwa (Swat, Upper Dir, Chitral, Abbottabad), Pakistan
+retrieval_date: '2026-09-30'
+license: Government of Khyber Pakhtunkhwa Agricultural Extension Advisory (Open Public
+  Domain)
+language: en
+capability_tier: vision_and_knowledge
+topic: disease
+agro_zone:
+- swat_malakand
+season: perennial
+source_authority: LEGACY_CURATED
+source_url_or_ref: UNVERIFIED_LEGACY
+verification_status: needs_official_source_verification
 ---
 
 # Apple Scab (Venturia inaequalis): Identification, Symptoms, and Integrated Management in KP

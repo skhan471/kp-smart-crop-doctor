@@ -1,18 +1,30 @@
 ---
-title: "Management of Common Rust (Puccinia sorghi) in Maize in Khyber Pakhtunkhwa"
-doc_id: "KP-AGRI-MAI-002"
-organization: "Cereal Crops Research Institute (CCRI) Pirsabak Nowshera & KP Directorate General of Agriculture Extension"
-author: "Plant Pathology Section, CCRI Pirsabak"
-publication_date: "2023-03"
-source_url: "https://ccri.gov.pk/maize-pathology/common-rust-advisory"
-crop: "Maize"
-disease: "Common Rust"
-disease_class: "Corn_(maize)___Common_rust_"
-pathogen: "Puccinia sorghi"
-region: "Khyber Pakhtunkhwa (Nowshera, Swabi, Charsadda, Mardan, Swat, Hazara), Pakistan"
-retrieval_date: "2026-09-30"
-license: "Government of Khyber Pakhtunkhwa Cereal Research Publication (Open Public Domain)"
-language: "en"
+title: Management of Common Rust (Puccinia sorghi) in Maize in Khyber Pakhtunkhwa
+doc_id: KP-AGRI-MAI-002
+organization: Cereal Crops Research Institute (CCRI) Pirsabak Nowshera & KP Directorate
+  General of Agriculture Extension
+author: Plant Pathology Section, CCRI Pirsabak
+publication_date: 2023-03
+source_url: https://ccri.gov.pk/maize-pathology/common-rust-advisory
+crop: Maize
+disease: Common Rust
+disease_class: Corn_(maize)___Common_rust_
+pathogen: Puccinia sorghi
+region: Khyber Pakhtunkhwa (Nowshera, Swabi, Charsadda, Mardan, Swat, Hazara), Pakistan
+retrieval_date: '2026-09-30'
+license: Government of Khyber Pakhtunkhwa Cereal Research Publication (Open Public
+  Domain)
+language: en
+capability_tier: vision_and_knowledge
+topic: disease
+agro_zone:
+- peshawar_valley
+- mardan_swabi
+- swat_malakand
+season: kharif
+source_authority: LEGACY_CURATED
+source_url_or_ref: UNVERIFIED_LEGACY
+verification_status: needs_official_source_verification
 ---
 
 # Common Rust (Puccinia sorghi) in Maize: Identification, Biology, and Management in KP

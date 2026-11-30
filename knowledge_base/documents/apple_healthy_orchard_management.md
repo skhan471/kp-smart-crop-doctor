@@ -1,18 +1,28 @@
 ---
-title: "Good Agricultural Practices (GAP) for Healthy Apple Orchards in Khyber Pakhtunkhwa"
-doc_id: "KP-AGRI-APP-004"
-organization: "KP Department of Agriculture Extension & Fruit and Vegetable Development Project (FVDP) KP"
-author: "Horticulture Division, Agriculture Research Institute (ARI) Tarnab"
-publication_date: "2023-01"
-source_url: "https://agrikp.gov.pk/horticulture/healthy-apple-management-kp"
-crop: "Apple"
-disease: "Healthy Canopy & Orchard Maintenance"
-disease_class: "Apple___healthy"
-pathogen: "None (Healthy Crop Management)"
-region: "Khyber Pakhtunkhwa (Swat, Chitral, Upper Dir, Abbottabad, Mansehra), Pakistan"
-retrieval_date: "2026-09-30"
-license: "Government of Khyber Pakhtunkhwa Agricultural Extension Advisory (Open Public Domain)"
-language: "en"
+title: Good Agricultural Practices (GAP) for Healthy Apple Orchards in Khyber Pakhtunkhwa
+doc_id: KP-AGRI-APP-004
+organization: KP Department of Agriculture Extension & Fruit and Vegetable Development
+  Project (FVDP) KP
+author: Horticulture Division, Agriculture Research Institute (ARI) Tarnab
+publication_date: 2023-01
+source_url: https://agrikp.gov.pk/horticulture/healthy-apple-management-kp
+crop: Apple
+disease: Healthy Canopy & Orchard Maintenance
+disease_class: Apple___healthy
+pathogen: None (Healthy Crop Management)
+region: Khyber Pakhtunkhwa (Swat, Chitral, Upper Dir, Abbottabad, Mansehra), Pakistan
+retrieval_date: '2026-09-30'
+license: Government of Khyber Pakhtunkhwa Agricultural Extension Advisory (Open Public
+  Domain)
+language: en
+capability_tier: vision_and_knowledge
+topic: general_management
+agro_zone:
+- swat_malakand
+season: perennial
+source_authority: LEGACY_CURATED
+source_url_or_ref: UNVERIFIED_LEGACY
+verification_status: needs_official_source_verification
 ---
 
 # Best Practices for Maintaining Healthy Apple Orchards in Khyber Pakhtunkhwa

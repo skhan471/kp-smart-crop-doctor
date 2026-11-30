@@ -1,18 +1,32 @@
 ---
-title: "Good Agricultural Practices for Healthy Potato Production and Seed Tuber Management in Khyber Pakhtunkhwa"
-doc_id: "KP-AGRI-POT-003"
-organization: "Potato Research Centre (PRC) Abbottabad, ARI Tarnab & KP Directorate General of Agriculture Extension"
-author: "Agronomy and Seed Technology Division, PRC Abbottabad"
-publication_date: "2023-01"
-source_url: "https://prc.gov.pk/agronomy/healthy-potato-management-kp"
-crop: "Potato"
-disease: "Healthy Canopy & Seed Tuber Management"
-disease_class: "Potato___healthy"
-pathogen: "None (Healthy Crop Management)"
-region: "Khyber Pakhtunkhwa (Nowshera, Swabi, Charsadda, Abbottabad, Swat, Mansehra), Pakistan"
-retrieval_date: "2026-09-30"
-license: "Government of Khyber Pakhtunkhwa Agricultural Research Publication (Open Public Domain)"
-language: "en"
+title: Good Agricultural Practices for Healthy Potato Production and Seed Tuber Management
+  in Khyber Pakhtunkhwa
+doc_id: KP-AGRI-POT-003
+organization: Potato Research Centre (PRC) Abbottabad, ARI Tarnab & KP Directorate
+  General of Agriculture Extension
+author: Agronomy and Seed Technology Division, PRC Abbottabad
+publication_date: 2023-01
+source_url: https://prc.gov.pk/agronomy/healthy-potato-management-kp
+crop: Potato
+disease: Healthy Canopy & Seed Tuber Management
+disease_class: Potato___healthy
+pathogen: None (Healthy Crop Management)
+region: Khyber Pakhtunkhwa (Nowshera, Swabi, Charsadda, Abbottabad, Swat, Mansehra),
+  Pakistan
+retrieval_date: '2026-09-30'
+license: Government of Khyber Pakhtunkhwa Agricultural Research Publication (Open
+  Public Domain)
+language: en
+capability_tier: vision_and_knowledge
+topic: general_management
+agro_zone:
+- peshawar_valley
+- mardan_swabi
+- swat_malakand
+season: all
+source_authority: LEGACY_CURATED
+source_url_or_ref: UNVERIFIED_LEGACY
+verification_status: needs_official_source_verification
 ---
 
 # Best Agronomic Practices for Healthy Potato Production and Seed Tuber Quality in Khyber Pakhtunkhwa

@@ -52,12 +52,27 @@ HEATMAP_ALPHA = 0.45
 
 # RAG & Knowledge Base Configuration
 EMBEDDING_MODEL_NAME = os.getenv(
-    "EMBEDDING_MODEL_NAME", "sentence-transformers/all-MiniLM-L6-v2"
+    "EMBEDDING_MODEL_NAME", "intfloat/multilingual-e5-small"
+)
+FALLBACK_EMBEDDING_MODEL_NAME = os.getenv(
+    "FALLBACK_EMBEDDING_MODEL_NAME", "sentence-transformers/all-MiniLM-L6-v2"
 )
 RAG_TOP_K_CHUNKS = int(os.getenv("RAG_TOP_K_CHUNKS", 3))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 500))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 50))
+RRF_K = int(os.getenv("RRF_K", 60))
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "local_extractive")
+
+# KP Agro-Ecological Zones for Metadata Filtering & UI Selection
+KP_AGRO_ZONES = [
+    ("all_kp", "All KP Zones", "تمام خیبر پختونخوا"),
+    ("peshawar_valley", "Peshawar Valley (Peshawar / Charsadda / Nowshera)", "وادی پشاور (پشاور / چارسدہ / نوشہرہ)"),
+    ("mardan_swabi", "Mardan & Swabi Irrigated Plains", "مردان و صوابی"),
+    ("swat_malakand", "Swat, Malakand & Hazara Uplands", "سوات، ملاکنڈ اور ہزارہ"),
+    ("kohat", "Kohat Division", "کوہاٹ"),
+    ("bannu_karak", "Bannu & Karak", "بنوں اور کرک"),
+    ("di_khan", "D.I. Khan Southern Plains", "ڈیرہ اسماعیل خان"),
+]
 
 # Supported Languages
 SUPPORTED_LANGUAGES = ["en", "ur"]

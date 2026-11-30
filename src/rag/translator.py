@@ -53,6 +53,10 @@ STANDARD_TEMPLATES_UR = {
         "درخواست کردہ معلومات تصدیق شدہ زرعی ذرائع میں دستیاب نہیں ہیں۔",
     "IPM-First & Extension Safety Notice: Prioritize cultural sanitation, resistant seed, and field scouting before applying fungicides or bactericides. Do not mix or spray unverified chemicals; verify registered active ingredients, dosage, and pre-harvest intervals with your local KP Agriculture Extension Officer.":
         "آئی پی ایم (IPM) اور زرعی توسیعی حفاظتی ہدایت: پھپھوند کش یا کیڑے مار اسپرے سے پہلے فصل کی صفائی، صحت مند بیج اور کھیت کے معائنے کو ترجیح دیں۔ غیر تصدیق شدہ دوائیں ہرگز استعمال نہ کریں اور درست مقدار و رجسٹرڈ زہر کی تصدیق مقامی محکمہ زراعت توسیع کے افسر سے ضرور کریں۔",
+    "Guidance is extracted from legacy curated bulletins marked [needs_official_source_verification] (stylized URLs flagged). Verify recommendations against primary PARC/ARI/CCRI bulletins and your KP extension officer.":
+        "یہ رہنمائی پرانی مرتب شدہ دستاویزات سے اخذ کی گئی ہے جن پر [سرکاری ماخذ کی تصدیق باقی] کا نشان درج ہے۔ کسی بھی عمل سے پہلے بنیادی PARC/ARI/CCRI بلیٹن اور مقامی محکمہ زراعت توسیع کے افسر سے تصدیق ضرور کریں۔",
+    "Guidance is strictly grounded in retrieved agricultural extension records. Check each source's verification badge and confirm pesticide registrations with local KP extension officers.":
+        "یہ رہنمائی مکمل طور پر دستیاب زرعی توسیعی ریکارڈ پر مبنی ہے۔ ہر ماخذ کی تصدیقی حیثیت دیکھیں اور مقامی محکمہ زراعت توسیع کے افسر سے ادویات کی تصدیق ضرور کریں۔",
 }
 
 

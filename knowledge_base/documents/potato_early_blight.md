@@ -1,18 +1,30 @@
 ---
-title: "Management of Potato Early Blight (Alternaria solani) in Khyber Pakhtunkhwa"
-doc_id: "KP-AGRI-POT-001"
-organization: "Potato Research Centre (PRC) Abbottabad & PARC National Potato Program"
-author: "Plant Pathology Section, PRC Abbottabad & ARI Tarnab Peshawar"
-publication_date: "2023-07"
-source_url: "https://prc.gov.pk/potato-pathology/early-blight-advisory"
-crop: "Potato"
-disease: "Early Blight"
-disease_class: "Potato___Early_blight"
-pathogen: "Alternaria solani (and related Alternaria species)"
-region: "Khyber Pakhtunkhwa (Nowshera, Swabi, Abbottabad, Mansehra, Swat, Battagram), Pakistan"
-retrieval_date: "2026-09-30"
-license: "Government of Khyber Pakhtunkhwa Agricultural Research Publication (Open Public Domain)"
-language: "en"
+title: Management of Potato Early Blight (Alternaria solani) in Khyber Pakhtunkhwa
+doc_id: KP-AGRI-POT-001
+organization: Potato Research Centre (PRC) Abbottabad & PARC National Potato Program
+author: Plant Pathology Section, PRC Abbottabad & ARI Tarnab Peshawar
+publication_date: 2023-07
+source_url: https://prc.gov.pk/potato-pathology/early-blight-advisory
+crop: Potato
+disease: Early Blight
+disease_class: Potato___Early_blight
+pathogen: Alternaria solani (and related Alternaria species)
+region: Khyber Pakhtunkhwa (Nowshera, Swabi, Abbottabad, Mansehra, Swat, Battagram),
+  Pakistan
+retrieval_date: '2026-09-30'
+license: Government of Khyber Pakhtunkhwa Agricultural Research Publication (Open
+  Public Domain)
+language: en
+capability_tier: vision_and_knowledge
+topic: disease
+agro_zone:
+- peshawar_valley
+- mardan_swabi
+- swat_malakand
+season: all
+source_authority: LEGACY_CURATED
+source_url_or_ref: UNVERIFIED_LEGACY
+verification_status: needs_official_source_verification
 ---
 
 # Potato Early Blight (Alternaria solani): Identification, Symptoms, and Integrated Disease Management

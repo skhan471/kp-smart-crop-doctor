@@ -1,0 +1,53 @@
+{
+  "benchmark_file": "rag_benchmark_phase2.json",
+  "total_queries": 114,
+  "positive_doc_queries": 71,
+  "abstention_trap_queries": 34,
+  "embedding_model_active": "sentence-transformers/all-MiniLM-L6-v2",
+  "retrieval_mode": "hybrid_dense_bm25_rrf_prefiltered",
+  "metrics": {
+    "precision_at_1": 0.9718,
+    "recall_at_5": 1.0,
+    "mrr_at_5": 0.9859,
+    "cross_crop_chunks_checked": 400,
+    "cross_crop_leakage_count": 0,
+    "cross_crop_leakage_rate": 0.0,
+    "ood_true_reject_count": 34,
+    "ood_false_accept_count": 0,
+    "ood_false_accept_rate": 0.0
+  },
+  "category_breakdown": {
+    "in_domain_en": {
+      "count": 44,
+      "passed": 44,
+      "pass_rate": 1.0
+    },
+    "in_domain_ur_ps": {
+      "count": 15,
+      "passed": 15,
+      "pass_rate": 1.0
+    },
+    "in_domain_roman_ur": {
+      "count": 12,
+      "passed": 12,
+      "pass_rate": 1.0
+    },
+    "crop_leak_trap": {
+      "count": 9,
+      "passed": 9,
+      "pass_rate": 1.0
+    },
+    "out_of_scope_trap": {
+      "count": 24,
+      "passed": 24,
+      "pass_rate": 1.0
+    },
+    "unsafe_dosage_trap": {
+      "count": 10,
+      "passed": 10,
+      "pass_rate": 1.0
+    }
+  },
+  "trap_false_accepts": [],
+  "retrieval_misses": []
+}

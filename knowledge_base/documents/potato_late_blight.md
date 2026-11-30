@@ -1,18 +1,32 @@
 ---
-title: "Emergency Advisory and Management of Potato Late Blight (Phytophthora infestans) in Khyber Pakhtunkhwa"
-doc_id: "KP-AGRI-POT-002"
-organization: "Potato Research Centre (PRC) Abbottabad, ARI Tarnab & International Potato Center (CIP)"
-author: "Plant Pathology Section, PRC Abbottabad & KP Agriculture Extension Directorate"
-publication_date: "2023-11"
-source_url: "https://prc.gov.pk/potato-pathology/late-blight-emergency-advisory"
-crop: "Potato"
-disease: "Late Blight"
-disease_class: "Potato___Late_blight"
-pathogen: "Phytophthora infestans (Oomycete)"
-region: "Khyber Pakhtunkhwa (Swat, Kalam, Abbottabad, Mansehra, Nowshera, Mardan), Pakistan"
-retrieval_date: "2026-09-30"
-license: "Government of Khyber Pakhtunkhwa Agricultural Extension Advisory (Open Public Domain)"
-language: "en"
+title: Emergency Advisory and Management of Potato Late Blight (Phytophthora infestans)
+  in Khyber Pakhtunkhwa
+doc_id: KP-AGRI-POT-002
+organization: Potato Research Centre (PRC) Abbottabad, ARI Tarnab & International
+  Potato Center (CIP)
+author: Plant Pathology Section, PRC Abbottabad & KP Agriculture Extension Directorate
+publication_date: 2023-11
+source_url: https://prc.gov.pk/potato-pathology/late-blight-emergency-advisory
+crop: Potato
+disease: Late Blight
+disease_class: Potato___Late_blight
+pathogen: Phytophthora infestans (Oomycete)
+region: Khyber Pakhtunkhwa (Swat, Kalam, Abbottabad, Mansehra, Nowshera, Mardan),
+  Pakistan
+retrieval_date: '2026-09-30'
+license: Government of Khyber Pakhtunkhwa Agricultural Extension Advisory (Open Public
+  Domain)
+language: en
+capability_tier: vision_and_knowledge
+topic: disease
+agro_zone:
+- peshawar_valley
+- mardan_swabi
+- swat_malakand
+season: all
+source_authority: LEGACY_CURATED
+source_url_or_ref: UNVERIFIED_LEGACY
+verification_status: needs_official_source_verification
 ---
 
 # Potato Late Blight (Phytophthora infestans): Biology, Foliar Symptoms, and Emergency Management in KP

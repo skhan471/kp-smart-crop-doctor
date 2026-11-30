@@ -119,6 +119,17 @@ def main():
         lang_code = "ur" if is_urdu else "en"
 
         st.markdown("---")
+        st.markdown("### 🗺️ " + ("کے پی زرعی زون / ضلع" if is_urdu else "KP Agro-Ecological Zone"))
+        zone_options = [z[0] for z in config.KP_AGRO_ZONES]
+        zone_labels = {z[0]: (z[2] if is_urdu else z[1]) for z in config.KP_AGRO_ZONES}
+        selected_agro_zone = st.selectbox(
+            "اپنا زرعی خطہ منتخب کریں:" if is_urdu else "Select KP District / Zone:",
+            options=zone_options,
+            format_func=lambda key: zone_labels.get(key, key),
+            index=0,
+        )
+
+        st.markdown("---")
         st.markdown("### 📷 " + ("تصویر کا ماخذ" if is_urdu else "Input Source"))
 
         input_mode = st.radio(
@@ -210,12 +221,34 @@ def main():
     render_header(language=lang_code)
     render_disclaimer(language=lang_code)
 
+    generator = get_cached_advisory_generator()
+    indexed_crops = generator.retriever.get_indexed_crops()
+    kb_only_crops = ("Wheat", "Sugarcane", "Tobacco", "Tomato", "Onion", "Peach_Plum", "Citrus")
+    kb_only_ready = [c for c in kb_only_crops if c in indexed_crops]
+    kb_only_pending = [c for c in kb_only_crops if c not in indexed_crops]
+    with st.expander(
+        "🧭 فصلوں کی سہولت اور تصدیق کے درجات (Capability Tiers)" if is_urdu else "🧭 Supported Crops & Capability Tiers",
+        expanded=False,
+    ):
+        st.markdown(
+            f"- **{'کیمرہ + بصری تشخیص + علمی رہنمائی (Camera + Advisory — 3 Crops)' if is_urdu else 'Camera + XAI + Knowledge Advisory (3 Crops)'}:** Apple, Maize, Potato\n"
+            f"- **{'صرف علمی رہنمائی دستیاب (Knowledge Advisory Only — Indexed)' if is_urdu else 'Knowledge Advisory Only (Indexed)'}:** {', '.join(kb_only_ready) if kb_only_ready else ('ابھی کوئی بلیٹن شامل نہیں' if is_urdu else 'None indexed yet')}\n"
+            f"- **{'سرکاری بلیٹن کے منتظر (Pending Official Bulletins — Abstains)' if is_urdu else 'Pending Verified Bulletins (Refuses to Guess)'}:** {', '.join(kb_only_pending)}"
+        )
+
     if selected_image is None:
-        # Prompt user to choose an image
+        # Prompt user to choose an image, while still enabling Category 3 text Q&A
         st.info(
             "👈 براہ کرم سائیڈ بار سے نمونہ پتا منتخب کریں یا پتے کی تصویر اپلوڈ کریں۔"
             if is_urdu
-            else "👈 Please select a sample diseased leaf or upload your own leaf image from the sidebar to begin diagnosis."
+            else "👈 Please select a sample leaf or upload your own leaf image from the sidebar, or ask a text question below."
+        )
+        render_followup_qa(
+            generator=generator,
+            context_crop=None,
+            context_disease=None,
+            language=lang_code,
+            context_agro_zone=selected_agro_zone,
         )
         return
 
@@ -228,7 +261,6 @@ def main():
     # Load resources with cached helpers
     with st.spinner("ماڈل اور تشخیصی نظام لوڈ ہو رہا ہے..." if is_urdu else "Loading model checkpoint and knowledge base..."):
         model, class_names = get_cached_vision_model()
-        generator = get_cached_advisory_generator()
         ood_detector = get_cached_ood_detector()
 
     # Step 0B: Out-of-Distribution / Uncertainty Abstention Gate
@@ -240,6 +272,7 @@ def main():
             context_crop=None,
             context_disease=None,
             language=lang_code,
+            context_agro_zone=selected_agro_zone,
         )
         return
 
@@ -291,6 +324,7 @@ def main():
             disease_class=pred_class,
             confidence=confidence,
             language=lang_code,
+            agro_zone=selected_agro_zone,
         )
 
     # Step 6: Render Structured Advisory Tabs
@@ -302,6 +336,7 @@ def main():
         context_crop=crop_name,
         context_disease=pred_class,
         language=lang_code,
+        context_agro_zone=selected_agro_zone,
     )
 
 

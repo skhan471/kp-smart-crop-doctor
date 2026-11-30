@@ -1,18 +1,32 @@
 ---
-title: "Good Agronomic Practices for Healthy Maize Production in Khyber Pakhtunkhwa"
-doc_id: "KP-AGRI-MAI-004"
-organization: "Cereal Crops Research Institute (CCRI) Pirsabak Nowshera & KP Directorate General of Agriculture Extension"
-author: "Agronomy Division, CCRI Pirsabak & Agriculture Research System KP"
-publication_date: "2023-02"
-source_url: "https://ccri.gov.pk/agronomy/healthy-maize-guide-kp"
-crop: "Maize"
-disease: "Healthy Canopy & Crop Management"
-disease_class: "Corn_(maize)___healthy"
-pathogen: "None (Healthy Crop Management)"
-region: "Khyber Pakhtunkhwa (Peshawar Valley, Mardan, Swabi, Charsadda, Malakand, D.I. Khan), Pakistan"
-retrieval_date: "2026-09-30"
-license: "Government of Khyber Pakhtunkhwa Cereal Research Publication (Open Public Domain)"
-language: "en"
+title: Good Agronomic Practices for Healthy Maize Production in Khyber Pakhtunkhwa
+doc_id: KP-AGRI-MAI-004
+organization: Cereal Crops Research Institute (CCRI) Pirsabak Nowshera & KP Directorate
+  General of Agriculture Extension
+author: Agronomy Division, CCRI Pirsabak & Agriculture Research System KP
+publication_date: 2023-02
+source_url: https://ccri.gov.pk/agronomy/healthy-maize-guide-kp
+crop: Maize
+disease: Healthy Canopy & Crop Management
+disease_class: Corn_(maize)___healthy
+pathogen: None (Healthy Crop Management)
+region: Khyber Pakhtunkhwa (Peshawar Valley, Mardan, Swabi, Charsadda, Malakand, D.I.
+  Khan), Pakistan
+retrieval_date: '2026-09-30'
+license: Government of Khyber Pakhtunkhwa Cereal Research Publication (Open Public
+  Domain)
+language: en
+capability_tier: vision_and_knowledge
+topic: general_management
+agro_zone:
+- peshawar_valley
+- mardan_swabi
+- swat_malakand
+- di_khan
+season: kharif
+source_authority: LEGACY_CURATED
+source_url_or_ref: UNVERIFIED_LEGACY
+verification_status: needs_official_source_verification
 ---
 
 # Best Agronomic Practices for Maintaining Healthy Maize Crops in Khyber Pakhtunkhwa

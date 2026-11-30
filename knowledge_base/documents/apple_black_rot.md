@@ -1,18 +1,29 @@
 ---
-title: "Management of Apple Black Rot and Frogeye Leaf Spot (Botryosphaeria obtusa) in Khyber Pakhtunkhwa"
-doc_id: "KP-AGRI-APP-002"
-organization: "Agriculture Research Institute (ARI) Tarnab, Peshawar & University of Agriculture Peshawar"
-author: "Department of Plant Pathology, ARI Tarnab"
-publication_date: "2022-06"
-source_url: "https://agrikp.gov.pk/crop-protection/apple-black-rot-guide"
-crop: "Apple"
-disease: "Black Rot"
-disease_class: "Apple___Black_rot"
-pathogen: "Botryosphaeria obtusa (anamorph Diplodia seriata)"
-region: "Khyber Pakhtunkhwa (Swat, Chitral, Abbottabad, Mansehra), Pakistan"
-retrieval_date: "2026-09-30"
-license: "Government of Khyber Pakhtunkhwa Agricultural Extension Advisory (Open Public Domain)"
-language: "en"
+title: Management of Apple Black Rot and Frogeye Leaf Spot (Botryosphaeria obtusa)
+  in Khyber Pakhtunkhwa
+doc_id: KP-AGRI-APP-002
+organization: Agriculture Research Institute (ARI) Tarnab, Peshawar & University of
+  Agriculture Peshawar
+author: Department of Plant Pathology, ARI Tarnab
+publication_date: 2022-06
+source_url: https://agrikp.gov.pk/crop-protection/apple-black-rot-guide
+crop: Apple
+disease: Black Rot
+disease_class: Apple___Black_rot
+pathogen: Botryosphaeria obtusa (anamorph Diplodia seriata)
+region: Khyber Pakhtunkhwa (Swat, Chitral, Abbottabad, Mansehra), Pakistan
+retrieval_date: '2026-09-30'
+license: Government of Khyber Pakhtunkhwa Agricultural Extension Advisory (Open Public
+  Domain)
+language: en
+capability_tier: vision_and_knowledge
+topic: disease
+agro_zone:
+- swat_malakand
+season: perennial
+source_authority: LEGACY_CURATED
+source_url_or_ref: UNVERIFIED_LEGACY
+verification_status: needs_official_source_verification
 ---
 
 # Apple Black Rot and Frogeye Leaf Spot (Botryosphaeria obtusa): Identification and Integrated Control
