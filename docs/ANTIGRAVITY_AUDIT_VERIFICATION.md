@@ -75,3 +75,31 @@ Following Stage 1, remediation proceeds strictly one issue at a time on branch `
 2. **Fix #2 (Phase 0 / ISS-09):** `src/security/upload_guard.py` (5 MB limit, magic-byte JPEG/PNG/WebP validation, tightened `MAX_IMAGE_PIXELS`, EXIF/GPS stripping) + `html.escape()` sanitization across all `unsafe_allow_html=True` blocks.
 3. **Fix #3 (Phase 2 Quick Win / ISS-04):** Hard crop pre-filtering in `src/rag/retriever.py`, canonical crop normalization (`Corn_(maize)` <-> `Maize`), query-level crop inference & mixed-crop OOD tightening, verified 0% cross-crop leakage across >=15 regression queries.
 4. **Fix #4 (Phase 1 / ISS-01, ISS-02, ISS-07):** `src/vision/quality_gate.py` (blur/darkness/overexposure checks with bilingual retake guidance), `src/vision/ood_detector.py` (penultimate feature distance + energy + softmax margin abstention), Top-2 differential warning + 2 visual check questions when `p1 - p2 < 0.25` (Maize GLS/NLB), and asymmetric epidemic warning on `Potato___Late_blight` / borderline `Healthy` outputs.
+
+---
+
+## 4. Stage 2 Remediation Summary & Remaining External-Data Gaps
+
+All four Stage 2 code/safety fixes were implemented sequentially on branch `feat/audit-remediation-phase0` without altering trained model weights (`models/best_crop_model.pt` SHA-256 unchanged: `767168af74424835c1f78eed1c3dea570fced86a04cfe7e9176099598b880358`):
+
+1. **Fix #1 (`58568e2`) — Preprocessing, Label Parity & Runtime Docs Alignment (`ISS-08`):**
+   - Unified `Resize((256, 256)) -> CenterCrop((224, 224))` + `ImageOps.exif_transpose()` + ImageNet normalization in `src/vision/preprocessing.py` shared by `dataset.py`, `gradcam.py`, and `ood_detector.py`.
+   - Enforced checkpoint `class_to_idx` parity via `load_vision_checkpoint` and generated companion `models/best_crop_model_metadata.json`.
+   - Aligned `src/config.py`, `src/rag/generator.py`, `.env.example`, and `README.md` strictly with deterministic `local_extractive` runtime (`NUM_CLASSES=11`, supported crops `Apple`, `Maize`, `Potato` only).
+2. **Fix #2 (`b2e3895`) — Upload Hardening & HTML XSS Escaping (`ISS-09`):**
+   - Added `src/security/upload_guard.py` enforcing 5 MiB upload cap, magic-byte MIME validation (JPEG/PNG/WebP), `16,777,216` pixel decompression-bomb limit, EXIF orientation transpose, and full EXIF/GPS metadata stripping before inference.
+   - Added `escape_html()` across dynamic interpolations inside `unsafe_allow_html=True` blocks in `src/app/ui_components.py` and suppressed raw exception string traces in `app.py`.
+3. **Fix #3 (`cd3e61d`) — Strict Crop Metadata Pre-Filtering (`ISS-04`):**
+   - Added canonical crop normalization (`Corn_(maize)` / `corn` / `مکئی` -> `Maize`, `apple` / `سیب` -> `Apple`, `potato` / `آلو` -> `Potato`), unambiguous query crop inference when `filter_crop=None`, mixed unsupported+supported crop rejection, and true pre-ranking `faiss.IDSelectorArray` / `faiss.SearchParameters` filtering in `src/rag/vector_store.py` & `src/rag/retriever.py` while keeping `ntotal == 164` untouched.
+   - Verified 0% cross-crop leakage across 18 regression queries (`tests/test_rag.py`).
+4. **Fix #4 (Stage 2 Final) — Quality Gate, OOD Abstention, Differential Diagnosis & Asymmetric Safety (`ISS-01`, `ISS-02`, `ISS-07`):**
+   - Added `src/vision/quality_gate.py` (resolution `>= 128px`, 256x256 Laplacian sharpness `>= 25.0`, under/overexposure & glare checks with EN/UR retake guidance; verified all 11 demo samples pass `blur_laplacian_var >= 93.3`).
+   - Added `src/vision/ood_detector.py` and fitted 960-D MobileNetV3-Large penultimate class centroids on `data/splits/train.csv` (`models/best_crop_model_centroids.npz`, shape `(11, 960)`). Measured validation 99th percentiles on `data/splits/val.csv`: `cos_dist = 0.4277`, `energy = -3.903` (vs. synthetic non-leaf inputs `cos_dist = 0.790–0.942`), gating unrecognized/OOD images to `"Uncertain / Unsupported Crop — Do Not Spray Blindly"` and withholding chemical treatment tabs. *(Note: OOD and quality thresholds remain heuristic engineering safeguards until evaluated on authentic KP field imagery.)*
+   - Added `src/vision/safety_rules.py` implementing Top-2 Differential Diagnosis with 2 EN/UR morphological check questions when `top1_prob - top2_prob < 0.25` (tailored for Maize GLS vs. NLB, Potato Early vs. Late Blight, Apple Scab vs. Black Rot / Rust), `Potato___Late_blight` epidemic escalation (`>= 10%` risk or Top-2), borderline `healthy` 48-hour re-inspection monitoring alerts, and standardized bilingual IPM-first & KP extension-officer notices (`StructuredAdvisory.safety_notice`).
+
+### Remaining Items Requiring Real-World KP Field Data, Extension Literature & Agronomist Validation
+The following weaknesses identified in Stage 1 cannot be solved honestly by offline repository refactoring alone and remain open pending external field data and expert validation:
+- **`ISS-03` (Lab-to-Field Domain Shift):** Model weights remain trained solely on uniform PlantVillage captures; real-world KP smartphone accuracy, clutter robustness, and calibrated Risk-Coverage curves remain unmeasured until field photos are collected and annotated.
+- **`ISS-05` (Regional Crop Coverage & Disease Relevance):** Wheat, Cotton, Sugarcane, Tobacco, Citrus, Tomato, and Onion remain intentionally outside supported scope (`information_unavailable`); `Apple___Cedar_apple_rust` remains an inherited 11-class PlantVillage label.
+- **`ISS-06` (Small Curated Corpus & Synthetic/Stylized Institutional Identifiers):** Knowledge base remains 11 Markdown documents / 164 chunks with `all-MiniLM-L6-v2` embeddings; expanding to verified PARC/ARI bulletins with live DOIs/URLs and evaluating against a >=200-query agronomist-annotated benchmark requires domain document acquisition.
+- **`ISS-10` (Farmer UX Localization & Field Co-Design):** Pashto text/voice workflows, offline audio advisories, district spray calendars, and removal of partial online machine-translation dependency require KP field farmer/extension pilot validation.

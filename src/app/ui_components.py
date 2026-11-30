@@ -16,6 +16,16 @@ import streamlit as st
 
 from src.explainability.gradcam import generate_overlay
 from src.rag.generator import StructuredAdvisory, GroundedAdvisoryGenerator
+from src.vision.quality_gate import QualityCheckResult
+from src.vision.ood_detector import OODAssessment
+from src.vision.safety_rules import (
+    DifferentialDiagnosis,
+    AsymmetricSafetyAlert,
+    build_differential_diagnosis,
+    evaluate_asymmetric_safety_alerts,
+    IPM_SAFETY_NOTICE_EN,
+    IPM_SAFETY_NOTICE_UR,
+)
 
 
 def escape_html(value: Any) -> str:
@@ -285,6 +295,117 @@ def render_prediction_card(prediction_result: Dict[str, Any], language: str = "e
         with col2:
             st.markdown(f"**{p_pct:.1f}%** - {p_name}")
 
+    # Differential Diagnosis prompt when Top-1 and Top-2 classes are close
+    diff = build_differential_diagnosis(top2_preds)
+    if diff is not None:
+        render_differential_diagnosis(diff, language=language)
+
+    # Asymmetric safety & epidemic monitoring alerts (Late Blight & borderline Healthy)
+    safety_alerts = evaluate_asymmetric_safety_alerts(prediction_result)
+    if safety_alerts:
+        render_safety_alerts(safety_alerts, language=language)
+
+
+def render_quality_gate_failure(
+    quality_result: QualityCheckResult,
+    language: str = "en",
+) -> None:
+    """Render readable bilingual image-quality alert and photo retake guidance."""
+    is_ur = (language == "ur")
+    msg = quality_result.message_ur if is_ur else quality_result.message_en
+    tips = quality_result.retake_tips_ur if is_ur else quality_result.retake_tips_en
+    tips_hdr = "تصویر دوبارہ لینے کی ہدایات:" if is_ur else "Recommended Photo Retake Steps:"
+
+    st.error(f"📷 {msg}")
+    tips_items = "".join(f"<li>{escape_html(t)}</li>" for t in tips)
+    metrics = quality_result.metrics
+    metrics_line = (
+        f"Resolution: {int(metrics.get('width', 0))}x{int(metrics.get('height', 0))}px | "
+        f"Sharpness (Laplacian Var): {metrics.get('blur_laplacian_var', 0.0):.1f} | "
+        f"Mean Brightness: {metrics.get('mean_brightness', 0.0):.1f}/255"
+    )
+    st.markdown(
+        f"""
+        <div class="advisory-box" style="border-left-color: #d97706;">
+            <strong>{escape_html(tips_hdr)}</strong>
+            <ul style="margin-top: 6px; margin-bottom: 8px;">{tips_items}</ul>
+            <div style="font-size: 0.8rem; color: #64748b;">{escape_html(metrics_line)}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_ood_rejection(
+    ood_result: OODAssessment,
+    image: Optional[Image.Image] = None,
+    language: str = "en",
+) -> None:
+    """Render explicit OOD/uncertainty abstention card and withhold spray advice."""
+    is_ur = (language == "ur")
+    title = ood_result.decision_label_ur if is_ur else ood_result.decision_label_en
+    explanation = ood_result.explanation_ur if is_ur else ood_result.explanation_en
+    ipm_note = IPM_SAFETY_NOTICE_UR if is_ur else IPM_SAFETY_NOTICE_EN
+
+    if image is not None:
+        col_img, col_msg = st.columns([1, 2])
+        with col_img:
+            st.image(
+                image,
+                caption="اپلوڈ کردہ تصویر (غیر تصدیق شدہ)" if is_ur else "Uploaded Image (Unverified Domain)",
+                use_container_width=True,
+            )
+        with col_msg:
+            st.error(f"🛑 **{title}**")
+            st.warning(explanation)
+            st.info(f"🛡️ {ipm_note}")
+    else:
+        st.error(f"🛑 **{title}**")
+        st.warning(explanation)
+        st.info(f"🛡️ {ipm_note}")
+
+
+def render_differential_diagnosis(
+    diff: DifferentialDiagnosis,
+    language: str = "en",
+) -> None:
+    """Render Top-2 differential diagnosis card with 2 morphological field check questions."""
+    is_ur = (language == "ur")
+    headline = diff.headline_ur if is_ur else diff.headline_en
+    questions = diff.questions_ur if is_ur else diff.questions_en
+    t1 = format_class_name(diff.top1_class, language=language)
+    t2 = format_class_name(diff.top2_class, language=language)
+
+    q_html = "".join(f"<li>{escape_html(q)}</li>" for q in questions)
+    st.markdown(
+        f"""
+        <div class="advisory-box" style="border-left-color: #ea580c; background-color: #fff7ed; margin-top: 10px;">
+            <strong>🔎 {escape_html(headline)}</strong>
+            <div style="font-size: 0.88rem; margin-top: 4px; color: #7c2d12;">
+                <strong>1.</strong> {escape_html(t1)} ({diff.top1_prob * 100:.1f}%) &nbsp;|&nbsp;
+                <strong>2.</strong> {escape_html(t2)} ({diff.top2_prob * 100:.1f}%)
+            </div>
+            <ul style="margin-top: 6px; margin-bottom: 4px;">{q_html}</ul>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_safety_alerts(
+    alerts: List[AsymmetricSafetyAlert],
+    language: str = "en",
+) -> None:
+    """Render asymmetric epidemic escalation and 48-hour monitoring banners."""
+    is_ur = (language == "ur")
+    for alert in alerts:
+        title = alert.title_ur if is_ur else alert.title_en
+        msg = alert.message_ur if is_ur else alert.message_en
+        if alert.severity == "critical":
+            st.error(f"🚨 **{title}**\n\n{msg}")
+        else:
+            st.warning(f"⚠️ **{title}**\n\n{msg}")
+
 
 def render_gradcam_view(
     prediction_result: Dict[str, Any],
@@ -355,6 +476,8 @@ def render_structured_advisory(advisory: StructuredAdvisory, language: str = "en
                 unsafe_allow_html=True,
             )
         st.info(advisory.uncertainty_limitations)
+        if getattr(advisory, "safety_notice", ""):
+            st.warning(f"🛡️ {advisory.safety_notice}")
 
     with t2:
         st.markdown(f"### {'تشخیصی علامات' if is_ur else 'Diagnostic Symptoms'}")
@@ -366,8 +489,11 @@ def render_structured_advisory(advisory: StructuredAdvisory, language: str = "en
 
     with t3:
         st.markdown(f"### {'مجوزہ کنٹرول اور ادویات' if is_ur else 'Recommended Management & Control'}")
+        safety_banner = getattr(advisory, "safety_notice", "") or (
+            IPM_SAFETY_NOTICE_UR if is_ur else IPM_SAFETY_NOTICE_EN
+        )
         st.markdown(
-            f"<div style='font-size: 0.85rem; color: #b45309; margin-bottom: 8px;'>⚠️ {'صرف منظور شدہ اور رجسٹرڈ طریقہ کار استعمال کریں:' if is_ur else 'Use only verified, registered agricultural extension treatments:'}</div>",
+            f"<div style='font-size: 0.85rem; color: #b45309; background-color: #fffbeb; padding: 8px 12px; border-left: 3px solid #d97706; border-radius: 4px; margin-bottom: 10px;'>⚠️ <strong>{escape_html(safety_banner)}</strong></div>",
             unsafe_allow_html=True,
         )
         if advisory.recommended_management:

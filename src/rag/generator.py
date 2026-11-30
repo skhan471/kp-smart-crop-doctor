@@ -19,6 +19,7 @@ from src.rag.retriever import (
     detect_out_of_scope_crop,
 )
 from src.rag.translator import AgriculturalTranslator
+from src.vision.safety_rules import IPM_SAFETY_NOTICE_EN
 
 logger = get_logger(__name__)
 
@@ -41,6 +42,7 @@ class StructuredAdvisory:
     direction: str = "ltr"     # "ltr" or "rtl"
     evidence_chunks_count: int = 0
     refusal_reason: Optional[str] = None
+    safety_notice: str = IPM_SAFETY_NOTICE_EN
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -239,6 +241,7 @@ class GroundedAdvisoryGenerator:
                 advisory.disease = f"غیر معاون فصل: {out_of_scope_crop}"
                 advisory.uncertainty_limitations = self.translator.translate_to_urdu(refusal_text)
                 advisory.refusal_reason = advisory.uncertainty_limitations
+                advisory.safety_notice = self.translator.translate_to_urdu(advisory.safety_notice)
             return advisory
 
         # 2. Cross-Lingual Query Preparation: translate Urdu query to English for retrieval
@@ -287,6 +290,7 @@ class GroundedAdvisoryGenerator:
             if language == "ur":
                 advisory.uncertainty_limitations = self.translator.translate_to_urdu(abstain_msg)
                 advisory.refusal_reason = advisory.uncertainty_limitations
+                advisory.safety_notice = self.translator.translate_to_urdu(advisory.safety_notice)
             return advisory
 
         # 5. Grounded Synthesis
@@ -315,6 +319,7 @@ class GroundedAdvisoryGenerator:
         ur_prevention = [self.translator.translate_to_urdu(p) for p in en.prevention]
         ur_crop_stage = self.translator.translate_to_urdu(en.crop_stage_guidance) if en.crop_stage_guidance else None
         ur_uncertainty = self.translator.translate_to_urdu(en.uncertainty_limitations)
+        ur_safety_notice = self.translator.translate_to_urdu(en.safety_notice)
 
         # Source citations are kept intact in original citation format
         return StructuredAdvisory(
@@ -332,4 +337,5 @@ class GroundedAdvisoryGenerator:
             direction="rtl",
             evidence_chunks_count=en.evidence_chunks_count,
             refusal_reason=self.translator.translate_to_urdu(en.refusal_reason) if en.refusal_reason else None,
+            safety_notice=ur_safety_notice,
         )

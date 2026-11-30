@@ -31,6 +31,8 @@ from src import config
 from src.utils import get_logger
 from src.security.upload_guard import validate_and_sanitize_upload, UploadValidationError
 from src.vision.model import load_vision_checkpoint
+from src.vision.quality_gate import assess_image_quality
+from src.vision.ood_detector import OODDetector
 from src.explainability.gradcam import predict_and_explain
 from src.rag.generator import GroundedAdvisoryGenerator, StructuredAdvisory
 from src.app.demo_samples import DEMO_SAMPLES, get_demo_sample_keys, load_demo_image
@@ -39,6 +41,8 @@ from src.app.ui_components import (
     render_header,
     render_disclaimer,
     render_prediction_card,
+    render_quality_gate_failure,
+    render_ood_rejection,
     render_gradcam_view,
     render_structured_advisory,
     render_followup_qa,
@@ -67,6 +71,13 @@ def get_cached_advisory_generator():
     """Load and cache the GroundedAdvisoryGenerator with FAISS index."""
     logger.info("Initializing cached GroundedAdvisoryGenerator...")
     return GroundedAdvisoryGenerator()
+
+
+@st.cache_resource(show_spinner=False)
+def get_cached_ood_detector():
+    """Load and cache the centroid-backed OOD and uncertainty detector."""
+    logger.info("Initializing cached OODDetector...")
+    return OODDetector()
 
 
 def extract_crop_name(class_name: str) -> str:
@@ -208,10 +219,29 @@ def main():
         )
         return
 
+    # Step 0A: Pre-inference Input Quality Gate (Resolution, Blur, Exposure)
+    quality_result = assess_image_quality(selected_image)
+    if not quality_result.passed:
+        render_quality_gate_failure(quality_result, language=lang_code)
+        return
+
     # Load resources with cached helpers
     with st.spinner("ماڈل اور تشخیصی نظام لوڈ ہو رہا ہے..." if is_urdu else "Loading model checkpoint and knowledge base..."):
         model, class_names = get_cached_vision_model()
         generator = get_cached_advisory_generator()
+        ood_detector = get_cached_ood_detector()
+
+    # Step 0B: Out-of-Distribution / Uncertainty Abstention Gate
+    ood_result = ood_detector.evaluate_image(model=model, image=selected_image)
+    if not ood_result.is_in_distribution:
+        render_ood_rejection(ood_result, image=selected_image, language=lang_code)
+        render_followup_qa(
+            generator=generator,
+            context_crop=None,
+            context_disease=None,
+            language=lang_code,
+        )
+        return
 
     # Step 1 & 2: Prediction and Grad-CAM Generation
     with st.spinner("تصویر کا تجزیہ اور حرارتی نقشہ تیار کیا جا رہا ہے..." if is_urdu else "Running vision inference and generating Grad-CAM heatmap..."):
