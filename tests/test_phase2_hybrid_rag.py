@@ -419,3 +419,33 @@ def test_phase2_benchmark_report_metrics_meet_targets():
     assert report["abstention_trap_queries"] >= 30
     assert report["metrics"]["cross_crop_leakage_rate"] == 0.0
     assert report["metrics"]["ood_false_accept_rate"] < 0.05
+
+
+def test_kb_check_status_report():
+    """Verify --check-status helper reports active embedder, chunk count, and verification tallies."""
+    from src.rag.ingest import get_kb_status_report
+
+    status = get_kb_status_report()
+    assert status["index_exists"] is True
+    assert status["chunk_count"] > 0
+    assert status["chunk_count"] == status["bm25_chunk_count"]
+    assert status["document_count"] == 11
+    assert set(status["ingested_crops"]) >= {"Apple", "Maize", "Potato"}
+    assert "needs_official_source_verification" in status["verification_totals"]
+
+
+@pytest.mark.parametrize(
+    "noise_query",
+    [
+        "asdfgh qwerty zxcvbn random gibberish xyz",
+        "Software engineering microservices Kubernetes deployment YAML",
+        "What is the best cricket batting stance in Peshawar?",
+        "How to repair a 2022 tractor diesel fuel injector pump?",
+        "کتنی خوبصورت شام ہے آج موسم بہت اچھا ہے",
+    ],
+)
+def test_off_topic_noise_rejected_under_active_embedder(active_retriever, noise_query):
+    """Calibrated model-aware threshold must reject gibberish & off-topic non-ag queries."""
+    resp = active_retriever.retrieve(noise_query, top_k=3)
+    assert resp.status == "information_unavailable"
+    assert len(resp.chunks) == 0

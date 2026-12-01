@@ -492,7 +492,8 @@ _MULTILINGUAL_AGRI_HINTS: Dict[str, str] = {
     "علاج": "treatment management control",
     "انسداد": "management control treatment",
     "روک تھام": "prevention cultural practices",
-    "حفاظتی": "prevention protectant fungicide",
+    "حفاظتی": "prevention protective cultural",
+    "حفاظتی پھپھوند کش": "protectant fungicide",
     "پھپھوند کش": "fungicide protectant systemic",
     "بیج": "certified seed tuber",
     "ہیر پھیر": "crop rotation",
@@ -751,15 +752,18 @@ class AgriculturalRetriever:
 
         best_dense = max(item[1] for item in fused_results)
         best_bm25 = max(item[3] for item in fused_results)
-        dense_floor = (
-            max(self.min_similarity_threshold, 0.70)
-            if self.embedder.apply_e5_prefixes
-            else self.min_similarity_threshold
-        )
-        # Allow strong lexical BM25 hits to rescue rare cultivar/chemical terms even at modest cosine
-        lexical_rescue_floor = max(0.30, dense_floor - 0.14)
+        if self.embedder.apply_e5_prefixes:
+            e5_floor = getattr(config, "E5_MIN_SIMILARITY_THRESHOLD", 0.83)
+            dense_floor = max(self.min_similarity_threshold, e5_floor)
+            lexical_rescue_floor = max(0.805, dense_floor - 0.025)
+            lexical_rescue_min_bm25 = 4.5
+        else:
+            dense_floor = self.min_similarity_threshold
+            lexical_rescue_floor = max(0.30, dense_floor - 0.14)
+            lexical_rescue_min_bm25 = 2.0
+
         passes_relevance = (best_dense >= dense_floor) or (
-            best_bm25 >= 2.0 and best_dense >= lexical_rescue_floor
+            best_bm25 >= lexical_rescue_min_bm25 and best_dense >= lexical_rescue_floor
         )
 
         if not passes_relevance:

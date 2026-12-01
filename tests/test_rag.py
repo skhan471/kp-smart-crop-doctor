@@ -116,11 +116,20 @@ def test_embedding_dimension_and_norm():
 
 
 def test_vector_index_loading():
-    """Verify FAISS vector index loads with exact 164 chunks."""
+    """Verify FAISS vector index, chunks metadata, BM25 index, and manifest stay dynamically synchronized."""
+    import json
+
     store = FAISSVectorStore.load()
-    assert store.index.ntotal == 164
-    assert len(store.chunks_metadata) == 164
+    manifest_path = config.KB_VECTOR_STORE_DIR / "index_manifest.json"
+    assert store.index.ntotal > 0
+    assert len(store.chunks_metadata) == store.index.ntotal
     assert store.dimension == 384
+    if store.bm25 is not None:
+        assert store.bm25.num_docs == store.index.ntotal
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        assert manifest["total_chunks"] == store.index.ntotal
+        assert manifest["dimension"] == store.dimension
 
 
 def test_provenance_citation_formatting():

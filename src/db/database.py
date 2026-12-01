@@ -1,0 +1,96 @@
+"""SQLite connection helper and schema initializer for KP Farm Journal."""
+
+import sqlite3
+from pathlib import Path
+from typing import Optional
+
+from src import config
+
+
+SCHEMA_SQL = """
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS farmers (
+    farmer_id TEXT PRIMARY KEY,
+    display_name TEXT NOT NULL,
+    preferred_language TEXT NOT NULL CHECK (preferred_language IN ('en', 'ur', 'ps')),
+    kp_agro_zone TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS fields (
+    field_id TEXT PRIMARY KEY,
+    farmer_id TEXT NOT NULL,
+    field_name TEXT NOT NULL,
+    crop TEXT NOT NULL,
+    sowing_date TEXT,
+    area_kanal REAL,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (farmer_id) REFERENCES farmers(farmer_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_fields_farmer ON fields(farmer_id);
+
+CREATE TABLE IF NOT EXISTS scan_records (
+    scan_id TEXT PRIMARY KEY,
+    field_id TEXT NOT NULL,
+    timestamp TEXT NOT NULL,
+    image_sha256 TEXT NOT NULL,
+    quality_pass INTEGER NOT NULL CHECK (quality_pass IN (0, 1)),
+    ood_flagged INTEGER NOT NULL CHECK (ood_flagged IN (0, 1)),
+    predicted_class TEXT,
+    top1_prob REAL,
+    margin REAL,
+    differential_triggered INTEGER NOT NULL CHECK (differential_triggered IN (0, 1)),
+    late_blight_alert INTEGER NOT NULL CHECK (late_blight_alert IN (0, 1)),
+    advisory_doc_ids_json TEXT NOT NULL,
+    verification_status TEXT NOT NULL,
+    farmer_notes TEXT,
+    FOREIGN KEY (field_id) REFERENCES fields(field_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_scans_field_time ON scan_records(field_id, timestamp);
+
+CREATE TABLE IF NOT EXISTS treatment_logs (
+    log_id TEXT PRIMARY KEY,
+    field_id TEXT NOT NULL,
+    scan_id TEXT,
+    action_type TEXT NOT NULL CHECK (
+        action_type IN (
+            'ipm_cultural',
+            'irrigation',
+            'fertilizer',
+            'fungicide_consulted',
+            'extension_visit',
+            'follow_up_check'
+        )
+    ),
+    notes TEXT NOT NULL,
+    logged_at TEXT NOT NULL,
+    next_reminder_date TEXT,
+    FOREIGN KEY (field_id) REFERENCES fields(field_id) ON DELETE CASCADE,
+    FOREIGN KEY (scan_id) REFERENCES scan_records(scan_id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_treatments_field_time ON treatment_logs(field_id, logged_at);
+"""
+
+
+def get_connection(db_path: Optional[Path] = None) -> sqlite3.Connection:
+    """Open a SQLite connection with foreign keys and dictionary-like Row factory."""
+    target = Path(db_path) if db_path is not None else Path(config.DATABASE_PATH)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(target), timeout=15.0, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    return conn
+
+
+def init_db(db_path: Optional[Path] = None) -> Path:
+    """Create tables and indexes idempotently and return resolved database path."""
+    target = Path(db_path) if db_path is not None else Path(config.DATABASE_PATH)
+    with get_connection(target) as conn:
+        conn.executescript(SCHEMA_SQL)
+        conn.commit()
+    return target

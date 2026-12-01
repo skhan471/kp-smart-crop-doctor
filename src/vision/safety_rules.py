@@ -211,12 +211,10 @@ def evaluate_asymmetric_safety_alerts(
 
     # Extract Potato Late Blight probability
     late_blight_prob = prob_map.get("Potato___Late_blight", 0.0)
-    top2_classes = {str(item.get("class_name", "")) for item in top2_preds if isinstance(item, dict)}
 
     # Asymmetric Rule 1: High-consequence Potato Late Blight epidemic escalation
     if (
         pred_class == "Potato___Late_blight"
-        or "Potato___Late_blight" in top2_classes
         or late_blight_prob >= late_blight_min_prob
     ):
         is_primary = pred_class == "Potato___Late_blight"

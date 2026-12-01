@@ -26,7 +26,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src import config
 from src.utils import get_logger
-from src.rag.schema import KPDocumentMetadata, normalize_legacy_doc_metadata
+from src.rag.schema import CanonicalCrop, KPDocumentMetadata, normalize_legacy_doc_metadata
 from src.rag.document_loader import AgriculturalDocument, clean_text, parse_markdown_with_frontmatter
 from src.rag.chunker import infer_section_category, chunk_document
 from src.rag.embedder import AgriculturalEmbedder
@@ -402,9 +402,88 @@ def rebuild_hybrid_index(
     return store
 
 
+def get_kb_status_report(
+    vector_store_dir: Path = config.KB_VECTOR_STORE_DIR,
+) -> Dict[str, Any]:
+    """Inspect active index embedding model, chunk counts, and per-crop verification counts."""
+    idx_path = vector_store_dir / "faiss_index.bin"
+    meta_path = vector_store_dir / "chunks_metadata.json"
+    manifest_path = vector_store_dir / "index_manifest.json"
+
+    if not idx_path.exists() or not meta_path.exists():
+        return {
+            "index_exists": False,
+            "active_embedding_model": config.EMBEDDING_MODEL_NAME,
+            "chunk_count": 0,
+            "document_count": 0,
+            "per_crop_verification": {},
+            "ingested_crops": [],
+            "missing_kp_crops": [c.value for c in CanonicalCrop if c != CanonicalCrop.GENERAL],
+        }
+
+    store = FAISSVectorStore.load(index_file=idx_path, metadata_file=meta_path)
+    manifest: Dict[str, Any] = {}
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    # Deduplicate by doc_id per crop
+    docs_by_crop: Dict[str, Dict[str, str]] = {}
+    for ch in store.chunks_metadata:
+        crop = str(ch.get("crop", "General"))
+        if crop.lower() in {"corn", "corn_(maize)"}:
+            crop = "Maize"
+        doc_id = str(ch.get("doc_id", ch.get("chunk_id", "DOC")))
+        ver = str(ch.get("verification_status", "needs_official_source_verification"))
+        docs_by_crop.setdefault(crop, {})[doc_id] = ver
+
+    per_crop_summary: Dict[str, Dict[str, int]] = {}
+    all_doc_statuses: Dict[str, int] = {
+        "verified_official": 0,
+        "agronomist_reviewed": 0,
+        "needs_official_source_verification": 0,
+    }
+    for crop, doc_map in sorted(docs_by_crop.items()):
+        counts = {
+            "total_docs": len(doc_map),
+            "verified_official": 0,
+            "agronomist_reviewed": 0,
+            "needs_official_source_verification": 0,
+        }
+        for ver in doc_map.values():
+            if ver in counts:
+                counts[ver] += 1
+                all_doc_statuses[ver] += 1
+            else:
+                counts["needs_official_source_verification"] += 1
+                all_doc_statuses["needs_official_source_verification"] += 1
+        per_crop_summary[crop] = counts
+
+    kp_crops = [c.value for c in CanonicalCrop if c != CanonicalCrop.GENERAL]
+    ingested_kp = [c for c in kp_crops if c in docs_by_crop]
+    missing_kp = [c for c in kp_crops if c not in docs_by_crop]
+
+    return {
+        "index_exists": True,
+        "active_embedding_model": manifest.get("embedding_model_name", store.embedding_model_name),
+        "configured_primary_model": config.EMBEDDING_MODEL_NAME,
+        "chunk_count": store.index.ntotal,
+        "bm25_chunk_count": store.bm25.num_docs if store.bm25 is not None else 0,
+        "document_count": sum(len(v) for v in docs_by_crop.values()),
+        "verification_totals": all_doc_statuses,
+        "per_crop_verification": per_crop_summary,
+        "ingested_crops": ingested_kp,
+        "missing_kp_crops": missing_kp,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Validate & rebuild KP hybrid FAISS + BM25 knowledge index.")
     parser.add_argument("--rebuild", action="store_true", help="Rebuild persistent FAISS and BM25 indices.")
+    parser.add_argument(
+        "--check-status",
+        action="store_true",
+        help="Print active embedding model, chunk count, and verification status per KP crop.",
+    )
     parser.add_argument(
         "--token-chunk-all",
         action="store_true",
@@ -412,6 +491,11 @@ def main() -> None:
     )
     parser.add_argument("--model", type=str, default=None, help="Override embedding model name.")
     args = parser.parse_args()
+
+    if args.check_status:
+        report = get_kb_status_report()
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return
 
     if not args.rebuild:
         parser.print_help()

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KP Smart Crop Doctor — Mobile Field PWA</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="appRoot">
+    <header class="topbar">
+      <h1 id="hdrTitle">KP Smart Crop Doctor</h1>
+      <p id="hdrSub">Low-Bandwidth Crop Health Companion for Khyber Pakhtunkhwa</p>
+      <div class="lang-row">
+        <button type="button" class="chip-btn active" data-lang="en">English</button>
+        <button type="button" class="chip-btn" data-lang="ur">اردو</button>
+        <button type="button" class="chip-btn" data-lang="ps">پښتو</button>
+      </div>
+    </header>
+
+    <div class="card">
+      <label for="agroZoneSelect" id="lblZone">KP District / Agro-Ecological Zone</label>
+      <select id="agroZoneSelect">
+        <option value="all_kp">All KP Zones</option>
+      </select>
+      <div id="capabilityNotice" class="muted" style="margin-top: 8px;"></div>
+    </div>
+
+    <nav class="tab-bar">
+      <button type="button" class="tab-btn active" data-tab="scan" id="tabScanBtn">📷 Leaf Check</button>
+      <button type="button" class="tab-btn" data-tab="ask" id="tabAskBtn">💬 Ask Expert</button>
+      <button type="button" class="tab-btn" data-tab="journal" id="tabJournalBtn">📒 My Farm Journal</button>
+    </nav>
+
+    <!-- TAB 1: LEAF CHECK -->
+    <section id="panel-scan">
+      <div class="card">
+        <div class="guide-box" id="guideTip">
+          📸 Hold phone 15–20 cm from one single leaf in natural daylight.
+        </div>
+
+        <label for="leafInput" id="lblChoosePhoto">Take or Select Leaf Photo</label>
+        <input id="leafInput" type="file" accept="image/*" capture="environment" />
+
+        <div id="compressionInfo" class="muted hidden"></div>
+        <img id="leafPreview" class="preview-img hidden" alt="Selected leaf preview" />
+
+        <label for="scanFieldSelect" id="lblAttachField">Save Scan to Field (Optional)</label>
+        <select id="scanFieldSelect">
+          <option value="">-- No Field Selected --</option>
+        </select>
+
+        <label for="scanNotes" id="lblScanNotes">Field Notes (Optional)</label>
+        <input id="scanNotes" type="text" placeholder="e.g. Lower leaves spotted after dew" />
+
+        <label style="display:flex; align-items:center; gap:8px; font-weight:500;">
+          <input id="gradcamToggle" type="checkbox" style="width:auto;" />
+          <span id="lblGradcamOpt">Include Grad-CAM Heatmap for Officer Review (+~60 KB)</span>
+        </label>
+
+        <button type="button" class="primary-btn" id="runScanBtn" disabled>Analyze Leaf Photo</button>
+      </div>
+
+      <div id="scanResultBox"></div>
+    </section>
+
+    <!-- TAB 2: ASK EXPERT (TEXT Q&A) -->
+    <section id="panel-ask" class="hidden">
+      <div class="card">
+        <label for="askCropSelect" id="lblAskCrop">Crop (Optional — Auto-Detected if Named)</label>
+        <select id="askCropSelect">
+          <option value="">Auto-detect from question</option>
+          <option value="Apple">Apple (Camera + Knowledge)</option>
+          <option value="Maize">Maize (Camera + Knowledge)</option>
+          <option value="Potato">Potato (Camera + Knowledge)</option>
+          <option value="Wheat">Wheat (Knowledge Only)</option>
+          <option value="Sugarcane">Sugarcane (Knowledge Only)</option>
+          <option value="Tobacco">Tobacco (Knowledge Only)</option>
+          <option value="Tomato">Tomato (Knowledge Only)</option>
+          <option value="Onion">Onion (Knowledge Only)</option>
+          <option value="Peach_Plum">Peach / Plum (Knowledge Only)</option>
+          <option value="Citrus">Citrus (Knowledge Only)</option>
+        </select>
+
+        <label for="askTopicSelect" id="lblAskTopic">Topic Filter (Optional)</label>
+        <select id="askTopicSelect">
+          <option value="">Any Topic</option>
+          <option value="disease">Disease</option>
+          <option value="pest">Pest</option>
+          <option value="general_management">General Management</option>
+          <option value="sowing_calendar">Sowing Calendar</option>
+          <option value="ipm_safety">IPM &amp; Safety</option>
+        </select>
+
+        <label for="askQuery" id="lblAskQuery">Question (English, Urdu, Roman Urdu, or Pashto)</label>
+        <textarea id="askQuery" rows="3" placeholder="Ask about symptoms, resistant seed, or IPM practices..."></textarea>
+
+        <button type="button" class="primary-btn" id="runAskBtn">Get Grounded Advisory</button>
+      </div>
+      <div id="askResultBox"></div>
+    </section>
+
+    <!-- TAB 3: MY FARM JOURNAL -->
+    <section id="panel-journal" class="hidden">
+      <div class="card">
+        <h3 id="hdrProfile" style="margin-top:0;">Farmer Profile</h3>
+        <div id="activeFarmerInfo" class="muted"></div>
+        <label for="farmerNameInput" id="lblFarmerName">Farmer Name</label>
+        <input id="farmerNameInput" type="text" placeholder="e.g. Tariq Khan" />
+        <button type="button" class="primary-btn" id="createFarmerBtn">Create Farmer Profile</button>
+      </div>
+
+      <div class="card">
+        <h3 id="hdrFields" style="margin-top:0;">Add Crop Field</h3>
+        <label for="fieldNameInput" id="lblFieldName">Field / Plot Name</label>
+        <input id="fieldNameInput" type="text" placeholder="e.g. Swat Upper Orchard" />
+        <label for="fieldCropSelect" id="lblFieldCrop">Crop</label>
+        <select id="fieldCropSelect">
+          <option value="Potato">Potato</option>
+          <option value="Maize">Maize</option>
+          <option value="Apple">Apple</option>
+          <option value="Wheat">Wheat</option>
+          <option value="Tomato">Tomato</option>
+          <option value="Onion">Onion</option>
+          <option value="Sugarcane">Sugarcane</option>
+          <option value="Tobacco">Tobacco</option>
+          <option value="Peach_Plum">Peach / Plum</option>
+          <option value="Citrus">Citrus</option>
+        </select>
+        <label for="fieldAreaInput" id="lblFieldArea">Area (Kanal)</label>
+        <input id="fieldAreaInput" type="number" step="0.5" min="0" placeholder="4.0" />
+        <button type="button" class="primary-btn" id="createFieldBtn">Add Field</button>
+      </div>
+
+      <div class="card">
+        <h3 id="hdrTimeline" style="margin-top:0;">Field Health Timeline &amp; Treatment Log</h3>
+        <label for="journalFieldSelect" id="lblSelectField">Select Field</label>
+        <select id="journalFieldSelect"></select>
+        <button type="button" class="secondary-btn" id="refreshTimelineBtn" style="margin-top:8px;">Refresh Timeline</button>
+
+        <hr style="margin:12px 0; border:none; border-top:1px solid #e2e8f0;" />
+        <label for="trtActionSelect" id="lblTrtType">Log Action / Treatment</label>
+        <select id="trtActionSelect">
+          <option value="ipm_cultural">IPM / Sanitation / Pruning</option>
+          <option value="follow_up_check">48h Field Follow-Up Check</option>
+          <option value="extension_visit">KP Extension Officer Consultation</option>
+          <option value="fungicide_consulted">Fungicide Consulted (Registered)</option>
+          <option value="irrigation">Irrigation Adjustment</option>
+          <option value="fertilizer">Fertilizer / Nutrition</option>
+        </select>
+        <label for="trtNotesInput" id="lblTrtNotes">Action Notes</label>
+        <input id="trtNotesInput" type="text" placeholder="e.g. Removed infected lower leaves" />
+        <label for="trtReminderInput" id="lblTrtReminder">Next Re-Check Date (Optional)</label>
+        <input id="trtReminderInput" type="date" />
+        <button type="button" class="primary-btn" id="logTreatmentBtn">Save Treatment Log</button>
+
+        <div id="timelineList" style="margin-top:14px;"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -232,6 +232,22 @@ def test_asymmetric_safety_alerts_late_blight_and_borderline_healthy():
     }
     assert evaluate_asymmetric_safety_alerts(pred_healthy_clean) == []
 
+    # Rock-solid Potato healthy with negligible 0.08% Late Blight runner-up must not panic-escalate
+    pred_potato_healthy_clean = {
+        "predicted_class": "Potato___healthy",
+        "confidence": 0.9991,
+        "top2_predictions": [
+            {"class_name": "Potato___healthy", "confidence": 0.9991},
+            {"class_name": "Potato___Late_blight", "confidence": 0.0008},
+        ],
+        "all_predictions": {
+            "Potato___healthy": 0.9991,
+            "Potato___Late_blight": 0.0008,
+            "Apple___healthy": 0.0001,
+        },
+    }
+    assert evaluate_asymmetric_safety_alerts(pred_potato_healthy_clean) == []
+
 
 def test_bilingual_ipm_safety_notice_in_advisory():
     """Grounded advisories in EN and offline UR must embed IPM-first & extension notice."""

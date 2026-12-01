@@ -13,7 +13,7 @@ import faiss
 
 from src import config
 from src.utils import get_logger
-from src.rag.bm25 import BM25Index
+from src.rag.bm25 import BM25Index, tokenize_agricultural_text
 
 logger = get_logger(__name__)
 
@@ -168,7 +168,26 @@ class FAISSVectorStore:
                 bm25_rank_map[doc_idx] = pos_rank
                 pos_rank += 1
 
-        # 3. Reciprocal Rank Fusion across valid pre-filtered candidates
+        # 3. Calibrated Reciprocal Rank Fusion + normalized score + BM25F header alignment
+        max_bm25 = max(bm25_score_map.values(), default=0.0)
+        d_vals = list(dense_score_map.values())
+        min_dense = min(d_vals, default=0.0)
+        max_dense = max(d_vals, default=0.0)
+
+        header_stopwords = {
+            "what", "are", "how", "why", "when", "where", "which", "who", "for", "and",
+            "the", "in", "of", "on", "to", "with", "is", "by", "or", "from", "into",
+            "during", "kp", "khyber", "pakhtunkhwa", "disease", "control", "management",
+            "advisory", "plant", "plants", "leaf", "leaves", "crop", "crops",
+            "apple", "maize", "corn", "potato", "wheat", "sugarcane", "tobacco",
+            "tomato", "onion", "citrus", "peach", "plum", "general",
+        }
+        q_content_tokens = {
+            tok
+            for tok in tokenize_agricultural_text(query_text)
+            if len(tok) >= 3 and tok not in header_stopwords and tok.isascii()
+        }
+
         fused: List[Tuple[int, float, float, float]] = []
         for doc_idx in valid_ids:
             d_score = dense_score_map.get(doc_idx, 0.0)
@@ -176,14 +195,34 @@ class FAISSVectorStore:
             r_d = dense_rank_map.get(doc_idx)
             r_b = bm25_rank_map.get(doc_idx)
 
-            rrf_val = 0.0
+            rrf_base = 0.0
             if r_d is not None:
-                rrf_val += dense_weight / (rrf_k + r_d)
+                rrf_base += dense_weight / (rrf_k + r_d)
             if r_b is not None:
-                rrf_val += bm25_weight / (rrf_k + r_b)
+                rrf_base += bm25_weight / (rrf_k + r_b)
+
+            norm_d = (
+                (d_score - min_dense) / (max_dense - min_dense)
+                if max_dense > min_dense
+                else (1.0 if d_score > 0 else 0.0)
+            )
+            norm_b = (b_score / max_bm25) if max_bm25 > 0.0 else 0.0
+
+            header_ratio = 0.0
+            if q_content_tokens:
+                meta = self.chunks_metadata[doc_idx]
+                header_str = (
+                    f"{meta.get('disease', '')} {meta.get('title', '')} {meta.get('section_title', '')}"
+                )
+                header_tokens = set(tokenize_agricultural_text(header_str)) - header_stopwords
+                if header_tokens:
+                    overlap_cnt = len(q_content_tokens & header_tokens)
+                    header_ratio = min(1.0, overlap_cnt / len(q_content_tokens))
+
+            rrf_val = rrf_base + 0.012 * (0.35 * norm_d + 0.65 * norm_b) + 0.015 * header_ratio
             fused.append((doc_idx, d_score, float(rrf_val), b_score))
 
-        fused.sort(key=lambda item: (item[2], item[1]), reverse=True)
+        fused.sort(key=lambda item: (item[2], item[3], item[1]), reverse=True)
         return [
             (self.chunks_metadata[idx], d_score, rrf_val, b_score)
             for idx, d_score, rrf_val, b_score in fused[:top_k]

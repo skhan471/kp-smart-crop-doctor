@@ -60,8 +60,13 @@ FALLBACK_EMBEDDING_MODEL_NAME = os.getenv(
 RAG_TOP_K_CHUNKS = int(os.getenv("RAG_TOP_K_CHUNKS", 3))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", 500))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", 50))
-RRF_K = int(os.getenv("RRF_K", 60))
+RRF_K = int(os.getenv("RRF_K", 25))
+E5_MIN_SIMILARITY_THRESHOLD = float(os.getenv("E5_MIN_SIMILARITY_THRESHOLD", 0.83))
+MINILM_MIN_SIMILARITY_THRESHOLD = float(os.getenv("MINILM_MIN_SIMILARITY_THRESHOLD", 0.45))
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "local_extractive")
+
+# Phase 3 SQLite Persistence (Farm & Crop Health Journal)
+DATABASE_PATH = Path(os.getenv("KP_FARM_DB_PATH", str(DATA_DIR / "kp_farm_journal.db")))
 
 # KP Agro-Ecological Zones for Metadata Filtering & UI Selection
 KP_AGRO_ZONES = [
