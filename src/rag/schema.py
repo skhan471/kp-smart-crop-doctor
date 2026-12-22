@@ -95,6 +95,8 @@ class SourceAuthority(str, Enum):
     ARI_MINGORA = "ARI_MINGORA"
     CCRI_PIRSABAK = "CCRI_PIRSABAK"
     SCRI_MARDAN = "SCRI_MARDAN"
+    MNFSR = "MNFSR"
+    ACIAR = "ACIAR"
     PTB = "PTB"
     FAO = "FAO"
     CIMMYT = "CIMMYT"

@@ -1,0 +1,30 @@
+doc_id: "KP-ZRT-WHT-001"
+title: "Wheat Production Technology in Khyber Pakhtunkhwa"
+crop: "Wheat"
+capability_tier: "knowledge_only"
+topic: "general_management"
+agro_zone:
+  - "all_kp"
+  - "peshawar_valley"
+  - "mardan_swabi"
+  - "swat_malakand"
+  - "kohat"
+  - "bannu_karak"
+  - "di_khan"
+season: "rabi"
+source_authority: "KP_AGRI_DEPT"
+organization: "Agriculture Department, Government of Khyber Pakhtunkhwa"
+author: "KP Agriculture Extension & Research"
+publication_date: "2025-03"
+source_url_or_ref: "https://zarat.kp.gov.pk/assets/uploads/publications/Wheat%20Production%20Technology.pdf"
+verification_status: "verified_official"
+language: "en"
+safety_table:
+  ipm_steps_first:
+    - "Cultivate KP rust-resistant varieties (Tanda-2023, Khyber-2023, Pirsabak-2023, Abaseen-2021, Wadaan-2017) as first defense against Yellow and Leaf rust."
+    - "Use clean seed, drill sowing at 2-3 inches depth, physical hoeing, and legume rotation for weed suppression."
+    - "Dry stored grain below 9-12% moisture in clean ventilated sacks and consult Extension before any storage chemical treatment."
+  active_ingredient: "Rust-resistant genetics primary; confirm any registered rust fungicide or non-fumigant storage measure locally"
+  ppe_required:
+    - "Protective gloves, boots, long sleeves, and eye/respiratory protection if applying registered pesticides"
+  extension_verification_required: true

@@ -389,13 +389,13 @@ def test_capability_tier_honesty_and_unverified_citation_disclosure(active_retri
         retriever=active_retriever,
         translator=AgriculturalTranslator(enable_online=False),
     )
-    # 0 wheat docs ingested -> must abstain cleanly rather than hallucinating
-    adv_wheat = gen.generate_advisory(
-        query="گندم کے زنگ کی علامات اور علاج",
+    # Uningested Tomato must abstain cleanly rather than hallucinating
+    adv_tomato = gen.generate_advisory(
+        query="ٹماٹر کے ارلی بلائٹ کی علامات اور علاج",
         language="ur",
     )
-    assert adv_wheat.status == "information_unavailable"
-    assert adv_wheat.evidence_chunks_count == 0
+    assert adv_tomato.status == "information_unavailable"
+    assert adv_tomato.evidence_chunks_count == 0
 
     # In-domain legacy doc discloses unverified legacy status explicitly
     adv_pot = gen.generate_advisory(
@@ -429,7 +429,7 @@ def test_kb_check_status_report():
     assert status["index_exists"] is True
     assert status["chunk_count"] > 0
     assert status["chunk_count"] == status["bm25_chunk_count"]
-    assert status["document_count"] == 11
+    assert status["document_count"] >= 17
     assert set(status["ingested_crops"]) >= {"Apple", "Maize", "Potato"}
     assert "needs_official_source_verification" in status["verification_totals"]
 

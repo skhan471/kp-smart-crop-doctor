@@ -29,7 +29,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src import config
 
 
-CANONICAL_COHORTS = ("in_domain_field", "unsupported_crop", "non_leaf_negative")
+CANONICAL_COHORTS = ("in_domain_field", "unsupported_crop", "non_leaf_negative", "unlabeled_field_audit")
 
 # Default 11 trained class folder identifiers for heuristic fallback when no --label_map given
 KNOWN_IN_DOMAIN_FOLDERS = {
@@ -87,11 +87,50 @@ def load_label_map(label_map_path: Optional[Path]) -> Dict[str, str]:
     return normalized
 
 
-def assign_cohort(folder_label: Any, label_map: Dict[str, str]) -> str:
-    """Resolve folder_label onto canonical evaluation cohort."""
+def load_cohort_csv(cohort_csv_path: Optional[Path]) -> Dict[str, str]:
+    """Load filename/relative_path -> cohort mapping from CSV."""
+    if cohort_csv_path is None:
+        return {}
+    if not cohort_csv_path.exists():
+        raise FileNotFoundError(f"Cohort CSV file not found: {cohort_csv_path}")
+
+    cdf = pd.read_csv(cohort_csv_path)
+    out: Dict[str, str] = {}
+    for _, r in cdf.iterrows():
+        key = str(r.get("relative_path") or r.get("filename") or r.get("folder_label") or "").strip()
+        cohort_str = str(r.get("cohort", "")).strip().lower()
+        if not key or not cohort_str:
+            continue
+        if cohort_str not in CANONICAL_COHORTS:
+            raise ValueError(
+                f"Invalid cohort '{cohort_str}' for key '{key}'. Must be one of {CANONICAL_COHORTS}."
+            )
+        out[key] = cohort_str
+    return out
+
+
+def assign_cohort(
+    folder_label: Any,
+    label_map: Dict[str, str],
+    filename: Any = None,
+    relative_path: Any = None,
+    explicit_cohort: Any = None,
+) -> str:
+    """Resolve image cohort using explicit CSV cohort -> filename/relpath map -> folder_label."""
+    exp_str = str(explicit_cohort or "").strip().lower()
+    if exp_str in CANONICAL_COHORTS:
+        return exp_str
+
+    for candidate in (
+        str(relative_path or "").strip(),
+        str(relative_path or "").replace("\\", "/").strip(),
+        str(filename or "").strip(),
+        str(folder_label or "").strip(),
+    ):
+        if candidate and candidate in label_map:
+            return label_map[candidate]
+
     label_str = str(folder_label or "").strip()
-    if label_str in label_map:
-        return label_map[label_str]
     lower = label_str.lower()
     if lower in KNOWN_IN_DOMAIN_FOLDERS or lower.startswith("in_domain"):
         return "in_domain_field"
@@ -176,12 +215,14 @@ def compute_risk_coverage_table(
     in_dom = usable[usable["cohort"] == "in_domain_field"].copy()
     ood_pool = usable[usable["cohort"].isin(["unsupported_crop", "non_leaf_negative"])].copy()
 
-    # Exact class correctness where folder_label stores known ground-truth class name
+    # Exact class correctness where ground_truth_class or folder_label stores known class name
+    gt_col = in_dom.get("ground_truth_class", pd.Series([""] * len(in_dom))).fillna("").astype(str).str.strip()
+    fl_col = in_dom.get("folder_label", pd.Series([""] * len(in_dom))).fillna("").astype(str).str.strip()
+    resolved_gt = gt_col.where(gt_col != "", fl_col).str.lower()
     in_dom_match = (
-        in_dom["predicted_class"].astype(str).str.strip().str.lower()
-        == in_dom["folder_label"].astype(str).str.strip().str.lower()
+        in_dom["predicted_class"].astype(str).str.strip().str.lower() == resolved_gt
     )
-    in_dom["has_exact_label"] = in_dom["folder_label"].astype(str).str.strip().str.lower().isin(KNOWN_IN_DOMAIN_FOLDERS)
+    in_dom["has_exact_label"] = resolved_gt.isin(KNOWN_IN_DOMAIN_FOLDERS)
     in_dom["correct"] = in_dom_match & in_dom["has_exact_label"]
 
     def _summarize_mask(mask_in: pd.Series, mask_ood: pd.Series, thr_name: str, thr_val: float) -> Dict[str, Any]:
@@ -226,6 +267,7 @@ def compute_risk_coverage_table(
 def analyze_field_probe_csv(
     input_csv: Path,
     label_map: Optional[Dict[str, str]] = None,
+    cohort_csv: Optional[Path] = None,
     output_json: Optional[Path] = None,
     output_md: Optional[Path] = None,
 ) -> Dict[str, Any]:
@@ -237,10 +279,22 @@ def analyze_field_probe_csv(
     if df.empty:
         raise ValueError(f"Field probe CSV is empty: {input_csv}")
 
-    lmap = label_map or {}
-    df["cohort"] = df.get("folder_label", pd.Series(["unlabeled"] * len(df))).apply(
-        lambda lbl: assign_cohort(lbl, lmap)
-    )
+    lmap: Dict[str, str] = {}
+    if cohort_csv is not None:
+        lmap.update(load_cohort_csv(cohort_csv))
+    if label_map:
+        lmap.update(label_map)
+
+    df["cohort"] = [
+        assign_cohort(
+            folder_label=row.get("folder_label"),
+            label_map=lmap,
+            filename=row.get("filename"),
+            relative_path=row.get("relative_path"),
+            explicit_cohort=row.get("cohort"),
+        )
+        for _, row in df.iterrows()
+    ]
 
     overall_metrics = _compute_group_metrics(df)
 
@@ -342,7 +396,8 @@ def render_markdown_summary(summary: Dict[str, Any]) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Analyze field_probe CSV telemetry and Risk-Coverage curves.")
     parser.add_argument("--input_csv", type=Path, required=True, help="Input CSV produced by evaluation/field_probe.py.")
-    parser.add_argument("--label_map", type=Path, default=None, help="Optional JSON/YAML mapping folder_label -> cohort.")
+    parser.add_argument("--label_map", type=Path, default=None, help="Optional JSON/YAML mapping filename/folder_label -> cohort.")
+    parser.add_argument("--cohort_csv", type=Path, default=None, help="Optional CSV mapping filename/relative_path -> cohort.")
     parser.add_argument("--output_json", type=Path, default=config.EVALUATION_DIR / "field_probe_summary.json")
     parser.add_argument("--output_md", type=Path, default=config.EVALUATION_DIR / "field_probe_summary.md")
     args = parser.parse_args()
@@ -351,6 +406,7 @@ def main() -> None:
     summary = analyze_field_probe_csv(
         input_csv=args.input_csv,
         label_map=lmap,
+        cohort_csv=args.cohort_csv,
         output_json=args.output_json,
         output_md=args.output_md,
     )

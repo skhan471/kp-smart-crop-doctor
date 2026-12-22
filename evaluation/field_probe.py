@@ -53,8 +53,51 @@ CSV_FIELDNAMES = [
     "differential_triggered",
     "late_blight_alert_triggered",
     "healthy_monitoring_triggered",
+    "cohort",
+    "ground_truth_class",
     "error",
 ]
+
+
+def load_cohort_manifest(
+    cohort_csv: Optional[Path] = None,
+    label_map_path: Optional[Path] = None,
+) -> Dict[str, Dict[str, str]]:
+    """Load optional filename/relative_path/folder_label -> {cohort, ground_truth_class} lookup."""
+    records: Dict[str, Dict[str, str]] = {}
+    if cohort_csv is not None:
+        if not cohort_csv.exists():
+            raise FileNotFoundError(f"Cohort CSV file not found: {cohort_csv}")
+        with open(cohort_csv, "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                key = str(row.get("relative_path") or row.get("filename") or row.get("folder_label") or "").strip()
+                if not key:
+                    continue
+                records[key] = {
+                    "cohort": str(row.get("cohort", "")).strip(),
+                    "ground_truth_class": str(row.get("ground_truth_class", "")).strip(),
+                }
+    if label_map_path is not None:
+        import json
+
+        if not label_map_path.exists():
+            raise FileNotFoundError(f"Label map file not found: {label_map_path}")
+        raw_txt = label_map_path.read_text(encoding="utf-8")
+        if label_map_path.suffix.lower() in {".yaml", ".yml"}:
+            import yaml
+            data = yaml.safe_load(raw_txt) or {}
+        else:
+            data = json.loads(raw_txt)
+        for k, v in data.items():
+            key = str(k).strip()
+            if isinstance(v, dict):
+                records[key] = {
+                    "cohort": str(v.get("cohort", "")).strip(),
+                    "ground_truth_class": str(v.get("ground_truth_class", "")).strip(),
+                }
+            else:
+                records[key] = {"cohort": str(v).strip(), "ground_truth_class": ""}
+    return records
 
 
 def collect_probe_images(input_dir: Path) -> List[Path]:
@@ -76,12 +119,22 @@ def probe_single_image(
     class_names: List[str],
     ood_detector: OODDetector,
     transform: Any,
+    cohort_records: Optional[Dict[str, Dict[str, str]]] = None,
 ) -> Dict[str, Any]:
     """Run one image through upload_guard -> quality_gate -> model -> ood_detector -> safety_rules."""
     rel_path = str(image_path.relative_to(input_root))
     folder_label = (
         image_path.parent.name if image_path.parent.resolve() != input_root.resolve() else "unlabeled"
     )
+    meta_hit = {}
+    if cohort_records:
+        meta_hit = (
+            cohort_records.get(rel_path)
+            or cohort_records.get(rel_path.replace("\\", "/"))
+            or cohort_records.get(image_path.name)
+            or cohort_records.get(folder_label)
+            or {}
+        )
 
     row: Dict[str, Any] = {
         "filename": image_path.name,
@@ -102,6 +155,8 @@ def probe_single_image(
         "differential_triggered": False,
         "late_blight_alert_triggered": False,
         "healthy_monitoring_triggered": False,
+        "cohort": meta_hit.get("cohort", ""),
+        "ground_truth_class": meta_hit.get("ground_truth_class", ""),
         "error": "",
     }
 
@@ -187,11 +242,15 @@ def run_field_probe(
     model: Optional[torch.nn.Module] = None,
     class_names: Optional[List[str]] = None,
     ood_detector: Optional[OODDetector] = None,
+    cohort_csv: Optional[Path] = None,
+    label_map_path: Optional[Path] = None,
 ) -> pd.DataFrame:
     """Execute full field calibration probe pipeline on all images in `input_dir`."""
     image_paths = collect_probe_images(input_dir)
     if not image_paths:
         raise RuntimeError(f"No JPG/PNG/WebP images found under: {input_dir}")
+
+    cohort_records = load_cohort_manifest(cohort_csv=cohort_csv, label_map_path=label_map_path)
 
     if model is None or class_names is None:
         loaded_model, loaded_classes, _, _ = load_vision_checkpoint(
@@ -216,6 +275,7 @@ def run_field_probe(
                 class_names=class_names,
                 ood_detector=ood_detector,
                 transform=transform,
+                cohort_records=cohort_records,
             )
         )
 
@@ -230,7 +290,7 @@ def run_field_probe(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Run Phase 2 field calibration probe across a folder of leaf photographs."
+        description="Run Phase 2/4 field calibration probe across a folder of leaf photographs."
     )
     parser.add_argument(
         "--input_dir",
@@ -244,9 +304,26 @@ def main() -> None:
         default=config.EVALUATION_DIR / "field_probe_results.csv",
         help="Destination CSV path for probe results.",
     )
+    parser.add_argument(
+        "--cohort_csv",
+        type=Path,
+        default=None,
+        help="Optional CSV mapping filename/relative_path -> cohort & ground_truth_class.",
+    )
+    parser.add_argument(
+        "--label_map",
+        type=Path,
+        default=None,
+        help="Optional JSON/YAML mapping filename or folder_label -> cohort.",
+    )
     args = parser.parse_args()
 
-    df = run_field_probe(input_dir=args.input_dir, output_csv=args.output_csv)
+    df = run_field_probe(
+        input_dir=args.input_dir,
+        output_csv=args.output_csv,
+        cohort_csv=args.cohort_csv,
+        label_map_path=args.label_map,
+    )
     print(f"Field probe finished: {len(df)} images logged to {args.output_csv}")
     print(
         f"Summary -> upload_ok={int(df['upload_ok'].sum())}/{len(df)}, "

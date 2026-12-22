@@ -1,0 +1,32 @@
+doc_id: "KP-ZRT-MAI-001"
+title: "Maize Production Technology in Khyber Pakhtunkhwa"
+crop: "Maize"
+capability_tier: "vision_and_knowledge"
+topic: "general_management"
+agro_zone:
+  - "all_kp"
+  - "peshawar_valley"
+  - "mardan_swabi"
+  - "swat_malakand"
+  - "kohat"
+  - "bannu_karak"
+  - "di_khan"
+season: "kharif"
+source_authority: "KP_AGRI_DEPT"
+organization: "Cereal Crops Research Institute (CCRI), Pirsabak, Nowshera / KP Agriculture Department"
+author: "M. Yasir Khan, Irfan Ullah, Dr. Hamid ur Rahman, Shahid Ali, Salman Ali"
+publication_date: "2025-03"
+source_url_or_ref: "https://zarat.kp.gov.pk/assets/uploads/publications/Maize%20Production%20Technology.pdf"
+verification_status: "verified_official"
+language: "en"
+safety_table:
+  ipm_steps_first:
+    - "Remove crop residues, stubbles, and debris from previous crops before deep ploughing (20-25 cm)."
+    - "Use mechanical inter-cultivation at 10-12 cm and knee-high earthing-up alongside border sanitation."
+    - "Deploy pheromone traps (10-15/acre) and Trichogramma spp. parasitoids for Fall Armyworm monitoring before any threshold spray."
+  active_ingredient: "S-metolachlor+atrazine, mesotrione+atrazine, nicosulfuron, halosulfuron-methyl, Imidacloprid, Spinetoram, Emamectin Benzoate, Chlorantraniliprole (label rates redacted; Carbofuran excluded)"
+  ppe_required:
+    - "Chemical-resistant gloves"
+    - "Long-sleeved protective workwear and boots"
+    - "Eye protection and particulate/vapor mask during mixing or spraying"
+  extension_verification_required: true

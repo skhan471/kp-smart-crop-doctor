@@ -71,7 +71,8 @@ def test_health_endpoint(api_client: TestClient):
     assert data["active_embedder"] == config.EMBEDDING_MODEL_NAME
     assert data["chunk_count"] > 0
     assert data["bm25_chunk_count"] == data["chunk_count"]
-    assert data["document_count"] == 11
+    assert data["document_count"] >= 17
+    assert data["verification_totals"].get("verified_official", 0) >= 6
     assert data["verification_totals"].get("needs_official_source_verification") == 11
 
 
@@ -80,6 +81,7 @@ def test_capabilities_endpoint(api_client: TestClient):
     assert resp.status_code == 200
     data = resp.json()
     assert data["vision_and_knowledge_crops"] == ["Apple", "Maize", "Potato"]
+    assert set(data["knowledge_only_ingested_crops"]) >= {"Wheat", "Sugarcane", "Citrus"}
     kb_only = set(data["knowledge_only_ingested_crops"]) | set(data["knowledge_only_pending_crops"])
     assert kb_only == {"Wheat", "Sugarcane", "Tobacco", "Tomato", "Onion", "Peach_Plum", "Citrus"}
     assert len(data["kp_agro_zones"]) == 7
@@ -206,7 +208,7 @@ def test_advise_multilingual_grounding_and_guardrails(api_client: TestClient):
     d_ur = r_ur.json()
     assert d_ur["status"] == "grounded"
     assert d_ur["direction"] == "rtl"
-    assert d_ur["doc_ids"] and all(doc.startswith("KP-AGRI-MAI-") for doc in d_ur["doc_ids"])
+    assert d_ur["doc_ids"] and all(doc.startswith(("KP-AGRI-MAI-", "KP-ZRT-MAI-")) for doc in d_ur["doc_ids"])
 
     # Roman Urdu grounded
     r_rom = api_client.post(
@@ -216,7 +218,7 @@ def test_advise_multilingual_grounding_and_guardrails(api_client: TestClient):
     assert r_rom.status_code == 200
     d_rom = r_rom.json()
     assert d_rom["status"] == "grounded"
-    assert d_rom["doc_ids"] and all(doc.startswith("KP-AGRI-MAI-") for doc in d_rom["doc_ids"])
+    assert d_rom["doc_ids"] and all(doc.startswith(("KP-AGRI-MAI-", "KP-ZRT-MAI-")) for doc in d_rom["doc_ids"])
 
     # Pashto cue routed to Potato with transparent EN advisory fallback
     r_ps = api_client.post(
@@ -231,13 +233,23 @@ def test_advise_multilingual_grounding_and_guardrails(api_client: TestClient):
     assert "without synthetic Pashto translation" in d_ps["advisory_language_note"]
     assert d_ps["doc_ids"] and all(doc.startswith("KP-AGRI-POT-") for doc in d_ps["doc_ids"])
 
-    # Unsupported crop rejected
+    # Verified official knowledge-only crop (Wheat) succeeds with KP-ZRT-WHT-001
     r_wheat = api_client.post(
         "/v1/advise",
-        json={"query": "wheat yellow rust management", "crop": "Wheat", "language": "en"},
+        json={"query": "wheat stripe rust resistant varieties in KP", "crop": "Wheat", "language": "en"},
     )
     assert r_wheat.status_code == 200
-    assert r_wheat.json()["status"] == "information_unavailable"
+    d_wheat = r_wheat.json()
+    assert d_wheat["status"] == "grounded"
+    assert "KP-ZRT-WHT-001" in d_wheat["doc_ids"]
+
+    # Remaining uningested knowledge-only crop (Tomato) rejected cleanly
+    r_tomato = api_client.post(
+        "/v1/advise",
+        json={"query": "tomato early blight management", "crop": "Tomato", "language": "en"},
+    )
+    assert r_tomato.status_code == 200
+    assert r_tomato.json()["status"] == "information_unavailable"
 
     # Gibberish / noise rejected cleanly
     r_noise = api_client.post(

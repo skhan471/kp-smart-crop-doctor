@@ -156,7 +156,7 @@ def test_followup_qa_and_guardrail():
 
     # Out-of-scope follow-up question (Wheat yellow rust)
     qa_invalid = generator.generate_advisory(
-        query="What fungicide spray is recommended for wheat yellow rust?",
+        query="What fungicide spray is recommended for cotton leaf curl virus?",
         crop=None,
         disease_class=None,
         language="en",
@@ -164,7 +164,7 @@ def test_followup_qa_and_guardrail():
     assert qa_invalid.status == "information_unavailable"
     assert qa_invalid.evidence_chunks_count == 0
     assert len(qa_invalid.source_citations) == 0
-    assert "Wheat" in qa_invalid.refusal_reason
+    assert "Cotton" in qa_invalid.refusal_reason
 
 
 # =============================================================================

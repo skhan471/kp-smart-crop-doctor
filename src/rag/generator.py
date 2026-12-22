@@ -100,6 +100,7 @@ class LocalExtractiveSynthesizer:
         management = []
         prevention = []
         crop_stage = []
+        general_notes = []
 
         for c in chunks:
             # Strip the contextual header line before extracting sentences
@@ -121,6 +122,8 @@ class LocalExtractiveSynthesizer:
                 prevention.extend(sentences[:3])
             elif c.category == "crop_stage_guidance":
                 crop_stage.extend(sentences[:2])
+            else:
+                general_notes.extend(sentences[:3])
 
         # Deduplicate while preserving order
         def dedup(lst: List[str]) -> List[str]:
@@ -134,9 +137,13 @@ class LocalExtractiveSynthesizer:
 
         clean_symptoms = dedup(symptoms)[:4] or ["Refer to primary cited bulletin for detailed foliar symptoms."]
         likely_cause_str = causes[0] if causes else f"Biotic pathogen associated with {primary_disease}."
-        clean_management = dedup(management)[:4] or [
-            "Consult local KP Agriculture Extension officer for verified registered treatments in your tehsil."
-        ]
+        clean_management = (
+            dedup(management)[:4]
+            or dedup(general_notes)[:3]
+            or [
+                "Consult local KP Agriculture Extension officer for verified registered treatments in your tehsil."
+            ]
+        )
         clean_prevention = dedup(prevention)[:4] or [
             "Implement crop rotation and use certified disease-free seed."
         ]

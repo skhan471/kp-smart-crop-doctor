@@ -194,9 +194,9 @@ def test_extractive_synthesizer_empty_retrieval():
 
 @pytest.mark.parametrize("query,crop,disease", [
     ("How to treat cotton leaf curl virus?", "Cotton", "Cotton___Leaf_curl"),
-    ("Fungicide for wheat stripe rust?", "Wheat", "Wheat___Stripe_rust"),
-    ("How to control sugarcane red rot?", "Sugarcane", "Sugarcane___Red_rot"),
-    ("Treatment for citrus canker in Mardan?", "Citrus", "Citrus___Canker"),
+    ("Fungicide for tomato early blight?", "Tomato", "Tomato___Early_blight"),
+    ("How to control tobacco black shank in Swabi?", "Tobacco", "Tobacco___Black_shank"),
+    ("Treatment for onion purple blotch in Mardan?", "Onion", "Onion___Purple_blotch"),
 ])
 def test_out_of_scope_guardrail_abstention(generator, query, crop, disease):
     """Verify generator properly abstains on unsupported crops in English and Urdu."""

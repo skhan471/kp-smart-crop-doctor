@@ -161,3 +161,57 @@ def test_load_label_map_rejects_invalid_cohort(tmp_path):
     bad_map.write_text(json.dumps({"folderA": "unknown_cohort"}), encoding="utf-8")
     with pytest.raises(ValueError):
         load_label_map(bad_map)
+
+
+def test_flat_directory_filename_keyed_cohort_csv_mapping(tmp_path):
+    """Flat image directories without subfolders map cleanly via filename-keyed cohort_csv."""
+    from PIL import Image
+    from evaluation.field_probe import load_cohort_manifest, run_field_probe
+
+    flat_dir = tmp_path / "flat_field"
+    flat_dir.mkdir(parents=True)
+    for idx, (fname, color) in enumerate(
+        [
+            ("citrus_sample.jpg", (50, 140, 45)),
+            ("microscope_slide.jpg", (210, 200, 205)),
+            ("field_potato_audit.jpg", (65, 110, 35)),
+        ]
+    ):
+        img = Image.new("RGB", (256, 256), color=color)
+        # Draw subtle cross-lines so image is valid non-uniform JPEG
+        for k in range(20, 236, 12):
+            img.putpixel((k, (k + idx * 7) % 256), (180, 90, 40))
+        img.save(flat_dir / fname, format="JPEG", quality=92)
+
+    cohort_csv = tmp_path / "cohorts.csv"
+    cohort_csv.write_text(
+        "filename,cohort,ground_truth_class\n"
+        "citrus_sample.jpg,unsupported_crop,\n"
+        "microscope_slide.jpg,non_leaf_negative,\n"
+        "field_potato_audit.jpg,unlabeled_field_audit,\n",
+        encoding="utf-8",
+    )
+
+    manifest = load_cohort_manifest(cohort_csv=cohort_csv)
+    assert manifest["citrus_sample.jpg"]["cohort"] == "unsupported_crop"
+    assert manifest["microscope_slide.jpg"]["cohort"] == "non_leaf_negative"
+
+    probe_csv = tmp_path / "flat_probe_results.csv"
+    df = run_field_probe(input_dir=flat_dir, output_csv=probe_csv, cohort_csv=cohort_csv)
+    assert len(df) == 3
+    assert set(df["folder_label"]) == {"unlabeled"}
+    assert set(df["cohort"]) == {"unsupported_crop", "non_leaf_negative", "unlabeled_field_audit"}
+
+    summary = analyze_field_probe_csv(
+        input_csv=probe_csv,
+        cohort_csv=cohort_csv,
+        output_json=tmp_path / "summary.json",
+        output_md=tmp_path / "summary.md",
+    )
+    assert summary["total_rows"] == 3
+    assert set(summary["per_cohort"].keys()) == {
+        "unsupported_crop",
+        "non_leaf_negative",
+        "unlabeled_field_audit",
+    }
+

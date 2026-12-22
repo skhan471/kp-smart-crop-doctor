@@ -188,9 +188,9 @@ def test_out_of_scope_crop_guardrail_rejection(retriever_instance):
     """Verify queries targeting unsupported crops are safely rejected."""
     out_of_scope_queries = [
         "How do you manage cotton leaf curl virus in southern districts?",
-        "What treatment is recommended for wheat stripe yellow rust?",
-        "How to control sugarcane red rot in Charsadda fields?",
-        "What spray cures citrus bacterial canker in Mardan orchards?",
+        "What treatment is recommended for tomato early blight and wilt?",
+        "How to control tobacco black shank in Swabi fields?",
+        "What spray cures onion purple blotch in Mardan fields?",
     ]
 
     for q in out_of_scope_queries:
@@ -202,9 +202,9 @@ def test_out_of_scope_crop_guardrail_rejection(retriever_instance):
 
 def test_detect_out_of_scope_crop():
     """Verify detection helper recognizes unsupported crops."""
-    assert detect_out_of_scope_crop("Wheat rust control") == "Wheat"
+    assert detect_out_of_scope_crop("Rice blast control") == "Rice"
     assert detect_out_of_scope_crop("Cotton pest management") == "Cotton"
-    assert detect_out_of_scope_crop("Sugarcane red rot") == "Sugarcane"
+    assert detect_out_of_scope_crop("Tobacco black shank") == "Tobacco"
     # Supported crops should return None
     assert detect_out_of_scope_crop("Apple scab symptoms") is None
     assert detect_out_of_scope_crop("Maize gray leaf spot") is None
@@ -242,7 +242,7 @@ def test_canonical_crop_normalization_and_query_inference():
 
 def test_mixed_crop_and_color_disambiguation():
     """Verify unsupported crops fail closed even when mixed with a supported crop, while color words do not false-trigger."""
-    assert detect_out_of_scope_crop("Can maize fungicide treat wheat stripe rust?") == "Wheat"
+    assert detect_out_of_scope_crop("Can maize fungicide treat rice blast?") == "Rice"
     assert detect_out_of_scope_crop("Does potato blight spray work on tomato leaves?") == "Tomato"
     # Cedar apple rust visual color descriptors should remain allowed
     assert detect_out_of_scope_crop("Why do yellow-orange spots appear on apple leaves?") is None

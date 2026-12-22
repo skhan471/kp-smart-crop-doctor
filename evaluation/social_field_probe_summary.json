@@ -1,0 +1,419 @@
+{
+  "source_csv": "evaluation\\social_field_probe_results.csv",
+  "total_rows": 21,
+  "diagnostic_only": true,
+  "overall": {
+    "total_images": 21,
+    "quality_pass_count": 21,
+    "quality_rejection_count": 0,
+    "quality_rejection_rate": 0.0,
+    "ood_evaluated_count": 21,
+    "ood_flagged_count": 16,
+    "ood_flagged_rate": 0.7619,
+    "late_blight_escalation_rate": 0.3333,
+    "differential_trigger_rate": 0.381,
+    "distributions": {
+      "blur_laplacian_var": {
+        "count": 21,
+        "min": 126.9,
+        "median": 459.82,
+        "p90": 1634.83,
+        "p95": 2077.88,
+        "max": 4113.11
+      },
+      "brightness": {
+        "count": 21,
+        "min": 77.9,
+        "median": 115.42,
+        "p90": 135.71,
+        "p95": 138.99,
+        "max": 139.57
+      },
+      "cos_dist": {
+        "count": 21,
+        "min": 0.3663,
+        "median": 0.6389,
+        "p90": 0.7793,
+        "p95": 0.786,
+        "max": 0.8094
+      },
+      "energy": {
+        "count": 21,
+        "min": -8.7997,
+        "median": -4.0805,
+        "p90": -3.1123,
+        "p95": -3.0065,
+        "max": -2.9589
+      },
+      "top1_prob": {
+        "count": 21,
+        "min": 0.2948,
+        "median": 0.7229,
+        "p90": 0.9453,
+        "p95": 0.9709,
+        "max": 0.994
+      },
+      "margin": {
+        "count": 21,
+        "min": 0.0202,
+        "median": 0.4813,
+        "p90": 0.8965,
+        "p95": 0.9523,
+        "max": 0.9905
+      }
+    }
+  },
+  "ood_rates": {
+    "in_domain_false_rejection_rate": null,
+    "ood_combined_true_rejection_rate": 0.875,
+    "unsupported_crop_true_rejection_rate": 0.8667,
+    "non_leaf_negative_true_rejection_rate": 1.0
+  },
+  "per_cohort": {
+    "non_leaf_negative": {
+      "total_images": 1,
+      "quality_pass_count": 1,
+      "quality_rejection_count": 0,
+      "quality_rejection_rate": 0.0,
+      "ood_evaluated_count": 1,
+      "ood_flagged_count": 1,
+      "ood_flagged_rate": 1.0,
+      "late_blight_escalation_rate": 0.0,
+      "differential_trigger_rate": 1.0,
+      "distributions": {
+        "blur_laplacian_var": {
+          "count": 1,
+          "min": 165.51,
+          "median": 165.51,
+          "p90": 165.51,
+          "p95": 165.51,
+          "max": 165.51
+        },
+        "brightness": {
+          "count": 1,
+          "min": 135.05,
+          "median": 135.05,
+          "p90": 135.05,
+          "p95": 135.05,
+          "max": 135.05
+        },
+        "cos_dist": {
+          "count": 1,
+          "min": 0.7781,
+          "median": 0.7781,
+          "p90": 0.7781,
+          "p95": 0.7781,
+          "max": 0.7781
+        },
+        "energy": {
+          "count": 1,
+          "min": -3.7615,
+          "median": -3.7615,
+          "p90": -3.7615,
+          "p95": -3.7615,
+          "max": -3.7615
+        },
+        "top1_prob": {
+          "count": 1,
+          "min": 0.3676,
+          "median": 0.3676,
+          "p90": 0.3676,
+          "p95": 0.3676,
+          "max": 0.3676
+        },
+        "margin": {
+          "count": 1,
+          "min": 0.094,
+          "median": 0.094,
+          "p90": 0.094,
+          "p95": 0.094,
+          "max": 0.094
+        }
+      }
+    },
+    "unlabeled_field_audit": {
+      "total_images": 5,
+      "quality_pass_count": 5,
+      "quality_rejection_count": 0,
+      "quality_rejection_rate": 0.0,
+      "ood_evaluated_count": 5,
+      "ood_flagged_count": 2,
+      "ood_flagged_rate": 0.4,
+      "late_blight_escalation_rate": 0.4,
+      "differential_trigger_rate": 0.0,
+      "distributions": {
+        "blur_laplacian_var": {
+          "count": 5,
+          "min": 351.2,
+          "median": 703.59,
+          "p90": 1621.436,
+          "p95": 1849.658,
+          "max": 2077.88
+        },
+        "brightness": {
+          "count": 5,
+          "min": 112.56,
+          "median": 125.06,
+          "p90": 132.098,
+          "p95": 133.904,
+          "max": 135.71
+        },
+        "cos_dist": {
+          "count": 5,
+          "min": 0.3727,
+          "median": 0.4209,
+          "p90": 0.5214,
+          "p95": 0.536,
+          "max": 0.5506
+        },
+        "energy": {
+          "count": 5,
+          "min": -8.7997,
+          "median": -6.1473,
+          "p90": -4.1592,
+          "p95": -4.1413,
+          "max": -4.1234
+        },
+        "top1_prob": {
+          "count": 5,
+          "min": 0.7229,
+          "median": 0.8309,
+          "p90": 0.9847,
+          "p95": 0.9894,
+          "max": 0.994
+        },
+        "margin": {
+          "count": 5,
+          "min": 0.4553,
+          "median": 0.7309,
+          "p90": 0.9753,
+          "p95": 0.9829,
+          "max": 0.9905
+        }
+      }
+    },
+    "unsupported_crop": {
+      "total_images": 15,
+      "quality_pass_count": 15,
+      "quality_rejection_count": 0,
+      "quality_rejection_rate": 0.0,
+      "ood_evaluated_count": 15,
+      "ood_flagged_count": 13,
+      "ood_flagged_rate": 0.8667,
+      "late_blight_escalation_rate": 0.3333,
+      "differential_trigger_rate": 0.4667,
+      "distributions": {
+        "blur_laplacian_var": {
+          "count": 15,
+          "min": 126.9,
+          "median": 457.28,
+          "p90": 1341.186,
+          "p95": 2378.314,
+          "max": 4113.11
+        },
+        "brightness": {
+          "count": 15,
+          "min": 77.9,
+          "median": 111.92,
+          "p90": 132.398,
+          "p95": 139.164,
+          "max": 139.57
+        },
+        "cos_dist": {
+          "count": 15,
+          "min": 0.3663,
+          "median": 0.6786,
+          "p90": 0.7833,
+          "p95": 0.793,
+          "max": 0.8094
+        },
+        "energy": {
+          "count": 15,
+          "min": -6.8252,
+          "median": -4.019,
+          "p90": -3.0488,
+          "p95": -2.9922,
+          "max": -2.9589
+        },
+        "top1_prob": {
+          "count": 15,
+          "min": 0.2948,
+          "median": 0.5839,
+          "p90": 0.8178,
+          "p95": 0.8593,
+          "max": 0.9453
+        },
+        "margin": {
+          "count": 15,
+          "min": 0.0202,
+          "median": 0.3421,
+          "p90": 0.697,
+          "p95": 0.7661,
+          "max": 0.8965
+        }
+      }
+    }
+  },
+  "risk_coverage_table": {
+    "by_max_centroid_distance": [
+      {
+        "threshold_type": "max_cos_dist",
+        "threshold_value": 0.35,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 1.0,
+        "ood_false_accept_leak_rate": 0.0
+      },
+      {
+        "threshold_type": "max_cos_dist",
+        "threshold_value": 0.4,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.9375,
+        "ood_false_accept_leak_rate": 0.0625
+      },
+      {
+        "threshold_type": "max_cos_dist",
+        "threshold_value": 0.45,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.9375,
+        "ood_false_accept_leak_rate": 0.0625
+      },
+      {
+        "threshold_type": "max_cos_dist",
+        "threshold_value": 0.5,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.8125,
+        "ood_false_accept_leak_rate": 0.1875
+      },
+      {
+        "threshold_type": "max_cos_dist",
+        "threshold_value": 0.52,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.75,
+        "ood_false_accept_leak_rate": 0.25
+      },
+      {
+        "threshold_type": "max_cos_dist",
+        "threshold_value": 0.55,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.75,
+        "ood_false_accept_leak_rate": 0.25
+      },
+      {
+        "threshold_type": "max_cos_dist",
+        "threshold_value": 0.6,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.6875,
+        "ood_false_accept_leak_rate": 0.3125
+      },
+      {
+        "threshold_type": "max_cos_dist",
+        "threshold_value": 0.7,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.5,
+        "ood_false_accept_leak_rate": 0.5
+      }
+    ],
+    "by_min_confidence": [
+      {
+        "threshold_type": "min_top1_prob",
+        "threshold_value": 0.5,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.5,
+        "ood_false_accept_leak_rate": 0.5
+      },
+      {
+        "threshold_type": "min_top1_prob",
+        "threshold_value": 0.6,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.5625,
+        "ood_false_accept_leak_rate": 0.4375
+      },
+      {
+        "threshold_type": "min_top1_prob",
+        "threshold_value": 0.7,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.625,
+        "ood_false_accept_leak_rate": 0.375
+      },
+      {
+        "threshold_type": "min_top1_prob",
+        "threshold_value": 0.8,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.8125,
+        "ood_false_accept_leak_rate": 0.1875
+      },
+      {
+        "threshold_type": "min_top1_prob",
+        "threshold_value": 0.9,
+        "in_domain_usable_count": 0,
+        "in_domain_accepted_count": 0,
+        "coverage": null,
+        "selective_accuracy": null,
+        "selective_risk": null,
+        "ood_usable_count": 16,
+        "ood_true_rejection_rate": 0.9375,
+        "ood_false_accept_leak_rate": 0.0625
+      }
+    ]
+  }
+}

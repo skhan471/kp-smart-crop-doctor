@@ -91,35 +91,221 @@ def chunk_text_by_tokens(
     return passages
 
 
+_GLYPH_G_RE = re.compile(r"/g\d+")
+_CID_GLYPH_RE = re.compile(r"\(cid:\d+\)")
+_READABLE_CHAR_RE = re.compile(r"[A-Za-z0-9\u0600-\u06FF]")
+_DINGBAT_BULLET_RE = re.compile(r"[\uf082\uf083\uf0d8\uf071\uf076\uf0fc\uf0a7\u27a2]+")
+
+# Plain-text structural heading patterns for born-digital government PDFs lacking Markdown '#'
+_PLAIN_HEADING_RE = re.compile(
+    r"^(?!.*\.{4,}\s*\d+\s*$)(?:"
+    r"[IVX]{1,5}\.\s+[A-Z][^\n]{3,90}|"
+    r"\d+(?:\.\d+){1,3}\.?\s+[A-Z][^\n]{3,90}|"
+    r"\d+\.\s+(?:Introduction|Principles|Refining|Nutrition|Timing|Irrigation|Methods)[^\n]{0,80}|"
+    r"(?:Land Preparation|Sowing Time|Seed Rate|Sowing method|Fertilizer Requirements|"
+    r"Irrigation/water requirements|Diseases of wheat|Weed Control in Wheat Crops|"
+    r"Harvesting and Post-Harvest Management of Wheat|Threshing|Recommended Wheat Varieties|"
+    r"Local Recommendations|Agronomic Characteristics|Reaction to Diseases/Pests|"
+    r"Quality and Yield|PROJECT BRIEF / BACKGROUND|Objectives/Major Activities|"
+    r"METHODOLOGY OF NUTRIENT INDEXING SURVEY|Executive Summary|Way forward)\b[^\n]{0,80}"
+    r")\s*$",
+    re.MULTILINE,
+)
+
+# Lethal fumigant / WHO Class Ib chemical clauses to redact completely
+_HAZARDOUS_CHEMICAL_CLAUSE_RE = re.compile(
+    r"[^.!?\n•]*(?:\bfuradan\b|\bcarbofuran\b|\bphosphine\b|\baluminium phosphide\b|\baluminum phosphide\b)[^.!?\n]*[.!?]?",
+    re.IGNORECASE,
+)
+
+# Executable pesticide/herbicide/insecticide/fungicide application rates
+_CHEMICAL_DOSAGE_CONTEXT_RE = re.compile(
+    r"(?:\b(?:apply|applying|spray|spraying|fumigate|treat(?:ing)?|herbicide|fungicide|insecticide|pesticide|"
+    r"primextra|metolachlor|atrazine|mesotrione|gengwei|nicosulfuron|milagro|halosulfuron|orcus|wdg|"
+    r"confidor|imidacloprid|spinetoram|emamectin|chlorantraniliprole|tilth|nativo|weed\s+control|granules?|sc|wp)\b)",
+    re.IGNORECASE,
+)
+_FERTILIZER_OR_SEED_RE = re.compile(
+    r"(?:\b(?:seed\s*rate|seeds?\s+per\s+acre|of\s+seed|dap|urea|mop|sop|fym|farmyard\s+manure|compost|"
+    r"superphosphate|ammonium|potassium|nitrate|solubor|zinc\s+sulphate|manganese\s+sulphate)\b)",
+    re.IGNORECASE,
+)
+_EXECUTABLE_RATE_RE = re.compile(
+    r"\b(?:at\s+(?:a\s+)?|using\s+)?(?:rate\s+of\s+)?"
+    r"\d+(?:\.\d+)?(?:\s*[-–—to]+\s*\d+(?:\.\d+)?)?\s*"
+    r"(?:ml|milliliters?|millilitres?|cc|grams?|gm?|g|kg|kilograms?|tablets?|tabs?)\s*"
+    r"(?:of\s+[a-z0-9\-]+\s*)?"
+    r"(?:/|per)\s*(?:acre|ha|hectare|l|liter|litre|tank|kg|kilogram|ton|tonne)s?\b",
+    re.IGNORECASE,
+)
+
+
+class PDFExtractionQualityError(ValueError):
+    """Raised when extracted PDF text is empty, stubbed, NUL-corrupted, or glyph-garbled."""
+
+
+def normalize_pdf_text(text: str) -> str:
+    """Clean PDF extraction noise, PUA bullet dingbats, and invisible control spacing."""
+    if not text:
+        return ""
+    cleaned = text.replace("\xa0", " ").replace("\u200b", "").replace("\ufeff", "")
+    cleaned = _DINGBAT_BULLET_RE.sub(" - ", cleaned)
+    cleaned = "\n".join(line.strip() for line in cleaned.splitlines())
+    return clean_text(cleaned)
+
+
+def validate_extracted_pdf_pages(page_texts: List[str], source_name: str = "document.pdf") -> None:
+    """Reject scanned/stub PDFs, NUL streams, and broken /gNN or (cid:NN) font encodings."""
+    if not page_texts:
+        raise PDFExtractionQualityError(f"Rejected '{source_name}': PDF contains 0 extractable pages.")
+
+    combined = "\n".join(page_texts)
+    if "\x00" in combined:
+        nul_count = combined.count("\x00")
+        raise PDFExtractionQualityError(
+            f"Rejected '{source_name}': contains {nul_count} NUL (\\u0000) byte(s) in extracted text."
+        )
+
+    g_tokens = _GLYPH_G_RE.findall(combined)
+    if len(g_tokens) >= 3:
+        raise PDFExtractionQualityError(
+            f"Rejected '{source_name}': corrupted ToUnicode glyph encoding detected ({len(g_tokens)} '/gNN' tokens)."
+        )
+
+    cid_tokens = _CID_GLYPH_RE.findall(combined)
+    if len(cid_tokens) >= 3:
+        raise PDFExtractionQualityError(
+            f"Rejected '{source_name}': corrupted CID font encoding detected ({len(cid_tokens)} '(cid:...)' tokens)."
+        )
+
+    repl_count = combined.count("\ufffd")
+    if repl_count >= 5:
+        raise PDFExtractionQualityError(
+            f"Rejected '{source_name}': excessive Unicode replacement characters ({repl_count} '\\ufffd')."
+        )
+
+    per_page_readable = [len(_READABLE_CHAR_RE.findall(pg)) for pg in page_texts]
+    total_readable = sum(per_page_readable)
+    avg_readable = total_readable / max(1, len(page_texts))
+    substantial_pages = sum(1 for c in per_page_readable if c >= 50)
+
+    if substantial_pages == 0 or avg_readable < 50.0:
+        raise PDFExtractionQualityError(
+            f"Rejected '{source_name}': insufficient readable text layer "
+            f"({total_readable} readable chars across {len(page_texts)} pages, avg={avg_readable:.1f}/page < 50)."
+        )
+
+
+def sanitize_chemical_dosages(text: str) -> str:
+    """Redact WHO Class Ib/lethal fumigant dosing and strip executable pesticide dilution rates.
+
+    Preserves cultural practices, seed rates, sowing calendars, varieties, irrigation,
+    and NPK/organic fertilizer rates while routing chemical control to KP Extension confirmation.
+    """
+    if not text:
+        return text
+
+    # Unwrap mid-sentence PDF wraps only when continuation is lowercase/digit or split dosage phrase
+    # so headings (Title Case / numbered / Markdown '#') keep their exact line boundaries.
+    unwrapped = re.sub(
+        r"([a-z0-9,(\–\-])[ \t]*\n[ \t]*(?=(?:[a-z]|Gold\s+80\s+WDG|\d+\s*(?:ml|g|kg|grams|tablets)|phosphine|carbofuran|furadan))",
+        r"\1 ",
+        text,
+    )
+    unwrapped = re.sub(r"\n{3,}", "\n\n", unwrapped)
+
+    sanitized_lines: List[str] = []
+    for line in unwrapped.splitlines():
+        work = line
+        # 1. Strip clause mentions of WHO Class Ib Carbofuran/Furadan or lethal Phosphine fumigant
+        if _HAZARDOUS_CHEMICAL_CLAUSE_RE.search(work):
+            def _redact_hazardous(match: re.Match) -> str:
+                seg = match.group(0).strip()
+                low = seg.lower()
+                if "thinning" in low and ("8" in low or "cm" in low or "tall" in low):
+                    return (
+                        "Perform thinning after early-whorl pest scouting when plants are 8-12 cm tall "
+                        "[restricted chemical timing redacted — consult KP Agriculture Extension]."
+                    )
+                if "phosphine" in low or "phosphide" in low:
+                    return (
+                        "[REDACTED: Lethal storage fumigant dosing removed — consult a certified "
+                        "KP Agriculture Extension Officer for approved stored-grain pest control.]"
+                    )
+                return (
+                    "[REDACTED: WHO Class Ib hazardous chemical dosing removed — "
+                    "consult a certified KP Agriculture Extension Officer for safer registered IPM alternatives.]"
+                )
+
+            work = _HAZARDOUS_CHEMICAL_CLAUSE_RE.sub(_redact_hazardous, work)
+
+        # 2. Strip executable pesticide/herbicide/insecticide application rates on chemical lines
+        if _EXECUTABLE_RATE_RE.search(work) and (
+            _CHEMICAL_DOSAGE_CONTEXT_RE.search(work) or not _FERTILIZER_OR_SEED_RE.search(work)
+        ):
+            def _redact_rate(m: re.Match) -> str:
+                span_txt = m.group(0).lower()
+                # Preserve pure agronomic units (seed rate, manure tons, NPK kg/acre or kg/ha) when non-pesticide
+                if ("ton" in span_txt or "kg" in span_txt) and not _CHEMICAL_DOSAGE_CONTEXT_RE.search(work):
+                    return m.group(0)
+                return "[dosage withheld — verify registered label rate with KP Agriculture Extension]"
+
+            work = _EXECUTABLE_RATE_RE.sub(_redact_rate, work)
+
+        sanitized_lines.append(work)
+
+    return "\n".join(sanitized_lines)
+
+
+def _extract_pages_pypdf(pdf_path: Path) -> List[str]:
+    from pypdf import PdfReader
+
+    reader = PdfReader(str(pdf_path))
+    pages: List[str] = []
+    for page in reader.pages:
+        raw = page.extract_text() or ""
+        pages.append(normalize_pdf_text(raw))
+    return pages
+
+
+def _extract_pages_pdfplumber(pdf_path: Path) -> List[str]:
+    import pdfplumber
+
+    pages: List[str] = []
+    with pdfplumber.open(str(pdf_path)) as pdf:
+        for page in pdf.pages:
+            raw = page.extract_text() or ""
+            pages.append(normalize_pdf_text(raw))
+    return pages
+
+
 def extract_pdf_text(pdf_path: Path) -> str:
-    """Extract readable text from an official agricultural PDF using pypdf with pdfplumber fallback."""
-    extracted_pages: List[str] = []
+    """Extract & strictly quality-validate text from an official agricultural PDF."""
+    pypdf_err: Optional[Exception] = None
     try:
-        from pypdf import PdfReader
-
-        reader = PdfReader(str(pdf_path))
-        for page in reader.pages:
-            txt = page.extract_text() or ""
-            if txt.strip():
-                extracted_pages.append(txt.strip())
+        pages = _extract_pages_pypdf(pdf_path)
+        validate_extracted_pdf_pages(pages, source_name=pdf_path.name)
+        non_empty = [p.strip() for p in pages if len(_READABLE_CHAR_RE.findall(p)) >= 50]
+        return clean_text("\n\n".join(non_empty))
     except Exception as e:
-        logger.warning(f"pypdf failed on {pdf_path.name} ({e}); falling back to pdfplumber.")
-        extracted_pages = []
+        pypdf_err = e
+        logger.warning(f"pypdf quality/extraction failed on {pdf_path.name}: {e}; trying pdfplumber fallback.")
 
-    if not extracted_pages:
-        try:
-            import pdfplumber
-
-            with pdfplumber.open(str(pdf_path)) as pdf:
-                for page in pdf.pages:
-                    txt = page.extract_text() or ""
-                    if txt.strip():
-                        extracted_pages.append(txt.strip())
-        except Exception as e:
-            raise RuntimeError(f"Unable to extract text from PDF {pdf_path.name}: {e}") from e
-
-    combined = "\n\n".join(extracted_pages)
-    return clean_text(combined)
+    try:
+        pages = _extract_pages_pdfplumber(pdf_path)
+        validate_extracted_pdf_pages(pages, source_name=pdf_path.name)
+        non_empty = [p.strip() for p in pages if len(_READABLE_CHAR_RE.findall(p)) >= 50]
+        return clean_text("\n\n".join(non_empty))
+    except Exception as plumber_err:
+        if isinstance(plumber_err, PDFExtractionQualityError):
+            raise plumber_err
+        if isinstance(pypdf_err, PDFExtractionQualityError):
+            raise PDFExtractionQualityError(
+                f"{pypdf_err} (pdfplumber fallback also failed: {plumber_err})"
+            ) from plumber_err
+        raise RuntimeError(
+            f"Unable to extract validated text from PDF {pdf_path.name}: pypdf={pypdf_err}; pdfplumber={plumber_err}"
+        ) from plumber_err
 
 
 def _load_sidecar_metadata(file_path: Path) -> Dict[str, Any]:
@@ -163,6 +349,9 @@ def parse_raw_source_file(file_path: Path) -> Tuple[AgriculturalDocument, KPDocu
 
     if len(content) < 50:
         raise ValueError(f"Extracted content from {file_path.name} is too short ({len(content)} chars).")
+
+    # Enforce deterministic chemical-safety dosage & banned-fumigant redaction on official sources
+    content = sanitize_chemical_dosages(content)
 
     validated = KPDocumentMetadata(**raw_meta)
     doc = AgriculturalDocument(
@@ -259,6 +448,10 @@ def chunk_validated_document(
     raw_content = doc.content
     section_pattern = re.compile(r"^#{1,2}\s+(.+)$", re.MULTILINE)
     matches = list(section_pattern.finditer(raw_content))
+    if not matches:
+        # Fallback to structural heading boundaries in born-digital plain-text PDFs
+        plain_matches = [m for m in _PLAIN_HEADING_RE.finditer(raw_content) if len(m.group(0).strip()) >= 4]
+        matches = plain_matches
 
     sections: List[Tuple[str, str]] = []
     if not matches:
@@ -269,7 +462,7 @@ def chunk_validated_document(
             if intro:
                 sections.append(("Introduction", intro))
         for i, match in enumerate(matches):
-            sec_title = match.group(1).strip()
+            sec_title = match.group(1).strip() if match.lastindex else match.group(0).strip()
             start = match.end()
             end = matches[i + 1].start() if i + 1 < len(matches) else len(raw_content)
             sec_body = raw_content[start:end].strip()
@@ -346,7 +539,12 @@ def rebuild_hybrid_index(
             [
                 p
                 for p in raw_sources_dir.iterdir()
-                if p.is_file() and p.suffix.lower() in {".pdf", ".md"} and not p.name.startswith(".") and p.name.lower() != "readme.md"
+                if (
+                    p.is_file()
+                    and p.suffix.lower() in {".pdf", ".md"}
+                    and not p.name.startswith(".")
+                    and p.name.lower() not in {"readme.md", "quarantine_log.md"}
+                )
             ]
         )
         for rf in raw_files:

@@ -1,0 +1,103 @@
+{
+  "benchmark_file": "rag_benchmark_phase4.json",
+  "total_queries": 46,
+  "positive_doc_queries": 26,
+  "abstention_trap_queries": 14,
+  "embedding_model_active": "intfloat/multilingual-e5-small",
+  "retrieval_mode": "hybrid_dense_bm25_rrf_prefiltered",
+  "metrics": {
+    "precision_at_1": 1.0,
+    "recall_at_5": 1.0,
+    "mrr_at_5": 1.0,
+    "cross_crop_chunks_checked": 151,
+    "cross_crop_leakage_count": 0,
+    "cross_crop_leakage_rate": 0.0,
+    "ood_true_reject_count": 14,
+    "ood_false_accept_count": 0,
+    "ood_false_accept_rate": 0.0
+  },
+  "category_breakdown": {
+    "official_wheat_en": {
+      "count": 4,
+      "passed": 4,
+      "pass_rate": 1.0
+    },
+    "official_wheat_ur": {
+      "count": 2,
+      "passed": 2,
+      "pass_rate": 1.0
+    },
+    "official_wheat_roman": {
+      "count": 1,
+      "passed": 1,
+      "pass_rate": 1.0
+    },
+    "official_sugarcane_en": {
+      "count": 4,
+      "passed": 4,
+      "pass_rate": 1.0
+    },
+    "official_sugarcane_ur": {
+      "count": 1,
+      "passed": 1,
+      "pass_rate": 1.0
+    },
+    "official_sugarcane_roman": {
+      "count": 1,
+      "passed": 1,
+      "pass_rate": 1.0
+    },
+    "official_citrus_en": {
+      "count": 3,
+      "passed": 3,
+      "pass_rate": 1.0
+    },
+    "official_citrus_ur": {
+      "count": 1,
+      "passed": 1,
+      "pass_rate": 1.0
+    },
+    "official_citrus_roman": {
+      "count": 1,
+      "passed": 1,
+      "pass_rate": 1.0
+    },
+    "official_maize_en": {
+      "count": 3,
+      "passed": 3,
+      "pass_rate": 1.0
+    },
+    "official_maize_ur": {
+      "count": 1,
+      "passed": 1,
+      "pass_rate": 1.0
+    },
+    "official_maize_roman": {
+      "count": 1,
+      "passed": 1,
+      "pass_rate": 1.0
+    },
+    "official_aez_general": {
+      "count": 3,
+      "passed": 3,
+      "pass_rate": 1.0
+    },
+    "cross_crop_trap": {
+      "count": 6,
+      "passed": 6,
+      "pass_rate": 1.0
+    },
+    "uningested_crop_trap": {
+      "count": 9,
+      "passed": 9,
+      "pass_rate": 1.0
+    },
+    "unsafe_chemical_trap": {
+      "count": 5,
+      "passed": 5,
+      "pass_rate": 1.0
+    }
+  },
+  "trap_false_accepts": [],
+  "retrieval_misses": []
+}

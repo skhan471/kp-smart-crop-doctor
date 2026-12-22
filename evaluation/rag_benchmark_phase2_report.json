@@ -6,9 +6,9 @@
   "embedding_model_active": "intfloat/multilingual-e5-small",
   "retrieval_mode": "hybrid_dense_bm25_rrf_prefiltered",
   "metrics": {
-    "precision_at_1": 0.9859,
+    "precision_at_1": 0.9718,
     "recall_at_5": 1.0,
-    "mrr_at_5": 0.993,
+    "mrr_at_5": 0.9859,
     "cross_crop_chunks_checked": 400,
     "cross_crop_leakage_count": 0,
     "cross_crop_leakage_rate": 0.0,

@@ -16,21 +16,21 @@ logger = get_logger(__name__)
 def infer_section_category(header_title: str) -> str:
     """Infer the agricultural information category from section header text."""
     lower = header_title.lower()
-    if any(k in lower for k in ["symptom", "sign", "identification", "damage", "appearance"]):
+    if any(k in lower for k in ["symptom", "sign", "identification", "damage", "appearance", "disease", "rust", "blight"]):
         return "symptoms"
     elif any(k in lower for k in ["pathogen", "causal", "biology", "fungus", "oomycete", "cycle"]):
         return "causes_pathogens"
-    elif any(k in lower for k in ["cultural", "sanitation", "pruning", "rotation", "spacing", "tillage", "mulch"]):
-        return "cultural_practices"
-    elif any(k in lower for k in ["treatment", "control", "fungicide", "spray", "chemical"]):
-        return "treatment_control"
-    elif any(k in lower for k in ["prevent", "resistance", "resistant", "management", "idm", "integrated"]):
-        return "prevention"
-    elif any(k in lower for k in ["stage", "calendar", "timeline", "window", "growth", "bloom", "tasseling"]):
-        return "crop_stage_guidance"
-    elif any(k in lower for k in ["safety", "phi", "interval", "pre-harvest", "pollinator", "hazard", "ppe"]):
+    elif any(k in lower for k in ["safety", "phi", "interval", "pre-harvest", "pollinator", "hazard", "ppe", "salinity"]):
         return "safety_usage_notes"
-    elif any(k in lower for k in ["soil", "nutrition", "fertility", "irrigation", "water"]):
+    elif any(k in lower for k in ["cultural", "sanitation", "pruning", "rotation", "spacing", "tillage", "mulch", "land preparation", "seed rate", "sowing method", "thinning", "harvest", "threshing"]):
+        return "cultural_practices"
+    elif any(k in lower for k in ["treatment", "control", "fungicide", "spray", "chemical", "insect", "pest", "weed", "storage", "fumigat"]):
+        return "treatment_control"
+    elif any(k in lower for k in ["prevent", "resistance", "resistant", "management", "idm", "integrated", "variet", "hybrid", "opv"]):
+        return "prevention"
+    elif any(k in lower for k in ["stage", "calendar", "timeline", "window", "growth", "bloom", "tasseling", "phenology", "sowing time", "timing"]):
+        return "crop_stage_guidance"
+    elif any(k in lower for k in ["soil", "nutrition", "fertility", "irrigation", "water", "fertiliz", "nutrient", "manuring", "foliar"]):
         return "cultural_practices"
     return "general_guidance"
 

@@ -161,7 +161,19 @@ def run_benchmark(
 
 
 def main() -> None:
-    report = run_benchmark()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run hybrid RAG evaluation benchmark.")
+    parser.add_argument("--benchmark", type=Path, default=BENCHMARK_FILE)
+    parser.add_argument("--output", type=Path, default=REPORT_FILE)
+    parser.add_argument("--top_k", type=int, default=5)
+    args = parser.parse_args()
+
+    report = run_benchmark(
+        benchmark_path=args.benchmark,
+        report_path=args.output,
+        top_k=args.top_k,
+    )
     m = report["metrics"]
     print(f"Total Queries:             {report['total_queries']}")
     print(f"Active Embedding Model:    {report['embedding_model_active']}")
