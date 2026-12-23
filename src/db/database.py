@@ -1,5 +1,6 @@
 """SQLite connection helper and schema initializer for KP Farm Journal."""
 
+import os
 import sqlite3
 from pathlib import Path
 from typing import Optional
@@ -94,9 +95,19 @@ CREATE INDEX IF NOT EXISTS idx_reviews_time ON agronomist_reviews(reviewed_at);
 """
 
 
+def resolve_database_path(db_path: Optional[Path] = None) -> Path:
+    """Resolve target SQLite file path dynamically from explicit arg or FARM_JOURNAL_DB_PATH env var."""
+    if db_path is not None:
+        return Path(db_path)
+    env_override = os.getenv("FARM_JOURNAL_DB_PATH") or os.getenv("KP_FARM_DB_PATH")
+    if env_override and env_override.strip():
+        return Path(env_override.strip())
+    return Path(config.DATABASE_PATH)
+
+
 def get_connection(db_path: Optional[Path] = None) -> sqlite3.Connection:
     """Open a SQLite connection with foreign keys and dictionary-like Row factory."""
-    target = Path(db_path) if db_path is not None else Path(config.DATABASE_PATH)
+    target = resolve_database_path(db_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(target), timeout=15.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -106,7 +117,7 @@ def get_connection(db_path: Optional[Path] = None) -> sqlite3.Connection:
 
 def init_db(db_path: Optional[Path] = None) -> Path:
     """Create tables and indexes idempotently and return resolved database path."""
-    target = Path(db_path) if db_path is not None else Path(config.DATABASE_PATH)
+    target = resolve_database_path(db_path)
     with get_connection(target) as conn:
         conn.executescript(SCHEMA_SQL)
         conn.commit()

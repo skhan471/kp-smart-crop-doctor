@@ -1,0 +1,6 @@
+filename,crop,disease_class,district,farm_id,session_id,lighting,verified_by,split_role
+peshawar_potato_lb_01.jpg,Potato,Potato___Late_blight,Peshawar,PES_POT_FARM_01,2026_12_PES_S01,morning_dew,Pending ARI Tarnab Review,external_field_eval
+mardan_maize_nlb_01.jpg,Maize,Corn_(maize)___Northern_Leaf_Blight,Mardan,MRD_MAI_FARM_02,2026_12_MRD_S01,diffused_daylight,Pending CCRI Pirsabak Review,external_field_eval
+swat_apple_scab_01.jpg,Apple,Apple___Apple_scab,Swat,SWT_APP_FARM_03,2026_12_SWT_S01,overcast,Pending ARI Mingora Review,external_field_eval
+mardan_wheat_rust_ood_01.jpg,Wheat,knowledge_only_OOD,Mardan,MRD_WHT_FARM_04,2026_12_MRD_S02,direct_sun,Field Collector Self-Verified Crop,external_field_eval
+peshawar_citrus_lm_ood_01.jpg,Citrus,knowledge_only_OOD,Peshawar,PES_CIT_FARM_05,2026_12_PES_S02,shade,Field Collector Self-Verified Crop,external_field_eval

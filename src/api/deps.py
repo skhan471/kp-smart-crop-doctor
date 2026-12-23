@@ -12,6 +12,7 @@ import torch
 
 from src import config
 from src.utils import get_logger
+from src.db.database import resolve_database_path
 from src.db.repository import FarmJournalRepository
 from src.vision.model import load_vision_checkpoint
 from src.vision.ood_detector import OODDetector
@@ -81,7 +82,7 @@ class AppServices:
             translator=self.translator,
         )
         self.kb_status = get_kb_status_report()
-        self.repo = FarmJournalRepository(db_path=db_path or config.DATABASE_PATH)
+        self.repo = FarmJournalRepository(db_path=resolve_database_path(db_path))
         self.loaded = True
         logger.info(
             f"API services loaded cleanly (model_sha={self.model_sha256[:12]}, "

@@ -857,3 +857,14 @@ def get_agronomist_audit_summary(
 ) -> AgronomistSummaryResponse:
     """Return read-only aggregate human agronomist clinical validation metrics."""
     return AgronomistSummaryResponse(**services.repo.get_agronomist_summary())
+
+
+if __name__ == "__main__":
+    import os
+    import uvicorn
+
+    uvicorn.run(
+        "src.api.main:app",
+        host=os.getenv("HOST", "0.0.0.0"),
+        port=int(os.getenv("PORT", "8000")),
+    )

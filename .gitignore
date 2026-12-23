@@ -89,10 +89,12 @@ runs/
 wandb/
 .pytest_cache/
 
-# Phase 3/4 Local Field Photos, Intake Archives & SQLite Databases
+# Phase 3/4/5A Local Field Photos, External Eval Datasets, Intake Archives & SQLite Databases
 field_samples/
 kp_real_data/
 social_field_images/
+data/external_plantdoc/
+data/kp_field_photos/
 data/*.db
 *.db
 *.sqlite3

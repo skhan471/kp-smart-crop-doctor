@@ -65,8 +65,18 @@ E5_MIN_SIMILARITY_THRESHOLD = float(os.getenv("E5_MIN_SIMILARITY_THRESHOLD", 0.8
 MINILM_MIN_SIMILARITY_THRESHOLD = float(os.getenv("MINILM_MIN_SIMILARITY_THRESHOLD", 0.45))
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "local_extractive")
 
-# Phase 3 SQLite Persistence (Farm & Crop Health Journal)
-DATABASE_PATH = Path(os.getenv("KP_FARM_DB_PATH", str(DATA_DIR / "kp_farm_journal.db")))
+# Phase 3/5A SQLite Persistence & Container Runtime Configuration
+def get_database_path() -> Path:
+    """Resolve configurable SQLite DB path honoring FARM_JOURNAL_DB_PATH -> KP_FARM_DB_PATH -> data/farm_journal.db."""
+    raw = os.getenv("FARM_JOURNAL_DB_PATH") or os.getenv("KP_FARM_DB_PATH")
+    if raw and str(raw).strip():
+        return Path(raw.strip())
+    return DATA_DIR / "farm_journal.db"
+
+
+DATABASE_PATH = get_database_path()
+API_HOST = os.getenv("HOST", "0.0.0.0")
+API_PORT = int(os.getenv("PORT", "8000"))
 
 # KP Agro-Ecological Zones for Metadata Filtering & UI Selection
 KP_AGRO_ZONES = [

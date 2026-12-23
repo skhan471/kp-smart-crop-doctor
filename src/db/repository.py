@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional
 import uuid
 
 from src import config
-from src.db.database import get_connection, init_db
+from src.db.database import get_connection, init_db, resolve_database_path
 from src.db.models import (
     AgronomistReviewCreateSchema,
     FarmerCreateSchema,
@@ -38,7 +38,7 @@ class FarmJournalRepository:
     """Thread-safe SQLite repository backing farmer profiles, fields, scans, and treatments."""
 
     def __init__(self, db_path: Optional[Path] = None):
-        self.db_path = init_db(db_path or config.DATABASE_PATH)
+        self.db_path = init_db(resolve_database_path(db_path))
 
     def create_farmer(
         self,

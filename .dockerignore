@@ -1,0 +1,46 @@
+# Version Control & Docs
+.git/
+.gitignore
+.github/
+docs/
+
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+
+# Raw & External Datasets (Strictly Excluded from Container Image)
+kp_real_data/
+social_field_images/
+field_samples/
+data/external_plantdoc/
+data/kp_field_photos/
+data/raw/
+data/processed/
+data/splits/
+evaluation/
+*.db
+*.sqlite3
+
+# Knowledge Base Source PDFs (Baked vector_store & cache are copied explicitly)
+knowledge_base/documents/
+knowledge_base/metadata/
+knowledge_base/raw_sources/
+
+# Tests & Dev Caches
+tests/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
+.venv/
+venv/
+logs/
+*.log
+runs/
+wandb/
+models/checkpoints/
+models/candidates/
+!models/.gitkeep
