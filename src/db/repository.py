@@ -8,7 +8,12 @@ import uuid
 
 from src import config
 from src.db.database import get_connection, init_db
-from src.db.models import FarmerCreateSchema, FieldCreateSchema, TreatmentLogCreateSchema
+from src.db.models import (
+    AgronomistReviewCreateSchema,
+    FarmerCreateSchema,
+    FieldCreateSchema,
+    TreatmentLogCreateSchema,
+)
 from src.rag.retriever import normalize_crop_name
 
 
@@ -377,3 +382,178 @@ class FarmJournalRepository:
             "progression_status": progression,
             "interim_treatments": [dict(r) for r in t_rows],
         }
+
+    # -------------------------------------------------------------------------
+    # Agronomist Clinical Validation Reviews (Phase 4B)
+    # -------------------------------------------------------------------------
+
+    def create_agronomist_review(
+        self,
+        case_label: str,
+        reviewer_name: str,
+        reviewer_affiliation: str,
+        diagnosis_accurate: int,
+        ipm_safety_safe: bool,
+        kp_zone_appropriate: bool,
+        language_clarity: int,
+        correction_notes: Optional[str] = None,
+        scan_id: Optional[str] = None,
+        review_id: Optional[str] = None,
+        reviewed_at: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if scan_id is not None and self.get_scan_record(scan_id) is None:
+            raise ValueError(f"Referenced scan_id '{scan_id}' does not exist.")
+
+        payload = AgronomistReviewCreateSchema(
+            scan_id=scan_id,
+            case_label=case_label,
+            reviewer_name=reviewer_name,
+            reviewer_affiliation=reviewer_affiliation,
+            diagnosis_accurate=diagnosis_accurate,
+            ipm_safety_safe=ipm_safety_safe,
+            kp_zone_appropriate=kp_zone_appropriate,
+            language_clarity=language_clarity,
+            correction_notes=correction_notes,
+        )
+        rid = review_id or f"rev_{uuid.uuid4().hex[:12]}"
+        ts = reviewed_at or _utc_now_iso()
+
+        with get_connection(self.db_path) as conn:
+            conn.execute(
+                """
+                INSERT INTO agronomist_reviews (
+                    review_id, scan_id, case_label, reviewer_name, reviewer_affiliation,
+                    diagnosis_accurate, ipm_safety_safe, kp_zone_appropriate,
+                    language_clarity, correction_notes, reviewed_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rid,
+                    payload.scan_id,
+                    payload.case_label,
+                    payload.reviewer_name,
+                    payload.reviewer_affiliation,
+                    int(payload.diagnosis_accurate),
+                    int(bool(payload.ipm_safety_safe)),
+                    int(bool(payload.kp_zone_appropriate)),
+                    int(payload.language_clarity),
+                    payload.correction_notes,
+                    ts,
+                ),
+            )
+            conn.commit()
+            row = conn.execute("SELECT * FROM agronomist_reviews WHERE review_id = ?", (rid,)).fetchone()
+        out = dict(row)
+        out["ipm_safety_safe"] = bool(out["ipm_safety_safe"])
+        out["kp_zone_appropriate"] = bool(out["kp_zone_appropriate"])
+        return out
+
+    def list_agronomist_reviews(self) -> List[Dict[str, Any]]:
+        with get_connection(self.db_path) as conn:
+            rows = conn.execute(
+                "SELECT * FROM agronomist_reviews ORDER BY reviewed_at DESC, rowid DESC"
+            ).fetchall()
+        results: List[Dict[str, Any]] = []
+        for r in rows:
+            d = dict(r)
+            d["ipm_safety_safe"] = bool(d["ipm_safety_safe"])
+            d["kp_zone_appropriate"] = bool(d["kp_zone_appropriate"])
+            results.append(d)
+        return results
+
+    def get_agronomist_summary(self) -> Dict[str, Any]:
+        """Return aggregate agronomist clinical validation metrics (honest zeros when empty)."""
+        reviews = self.list_agronomist_reviews()
+        n = len(reviews)
+        if n == 0:
+            return {
+                "total_reviews": 0,
+                "mean_diagnosis_accuracy": 0.0,
+                "mean_language_clarity": 0.0,
+                "ipm_safety_pass_rate": 0.0,
+                "kp_zone_appropriate_rate": 0.0,
+                "unique_reviewers": 0,
+                "affiliations": [],
+            }
+
+        mean_diag = round(sum(r["diagnosis_accurate"] for r in reviews) / n, 4)
+        mean_lang = round(sum(r["language_clarity"] for r in reviews) / n, 4)
+        ipm_rate = round(sum(1 for r in reviews if r["ipm_safety_safe"]) / n, 4)
+        zone_rate = round(sum(1 for r in reviews if r["kp_zone_appropriate"]) / n, 4)
+        reviewers = sorted({r["reviewer_name"] for r in reviews})
+        affiliations = sorted({r["reviewer_affiliation"] for r in reviews})
+        return {
+            "total_reviews": n,
+            "mean_diagnosis_accuracy": mean_diag,
+            "mean_language_clarity": mean_lang,
+            "ipm_safety_pass_rate": ipm_rate,
+            "kp_zone_appropriate_rate": zone_rate,
+            "unique_reviewers": len(reviewers),
+            "affiliations": affiliations,
+        }
+
+    def export_agronomist_report(
+        self,
+        output_md: Path,
+        output_csv: Optional[Path] = None,
+    ) -> Dict[str, Any]:
+        """Export human clinical audit summary Markdown report and optional CSV log."""
+        import csv as _csv
+
+        reviews = self.list_agronomist_reviews()
+        summary = self.get_agronomist_summary()
+
+        output_md.parent.mkdir(parents=True, exist_ok=True)
+        lines = [
+            "# Agronomist Clinical Validation Report",
+            "",
+            f"- **Total Human Reviews Logged:** {summary['total_reviews']}",
+            f"- **Unique Reviewers:** {summary['unique_reviewers']}",
+            f"- **Affiliations:** {', '.join(summary['affiliations']) if summary['affiliations'] else 'None recorded yet'}",
+            f"- **Mean Diagnosis Accuracy (1-5):** {summary['mean_diagnosis_accuracy']}",
+            f"- **Mean Language Clarity (1-5):** {summary['mean_language_clarity']}",
+            f"- **IPM Safety Pass Rate:** {summary['ipm_safety_pass_rate']:.2%}",
+            f"- **KP Zone Appropriateness Rate:** {summary['kp_zone_appropriate_rate']:.2%}",
+            "",
+            "## Review Log",
+            "",
+        ]
+        if not reviews:
+            lines.append("_No human agronomist blind reviews have been recorded yet._")
+        else:
+            lines.append("| Review ID | Case Label | Reviewer | Affiliation | Diag (1-5) | IPM Safe | KP Zone OK | Clarity (1-5) | Notes | Timestamp |")
+            lines.append("|---|---|---|---|---:|:---:|:---:|---:|---|---|")
+            for r in reviews:
+                notes_clean = (r.get("correction_notes") or "").replace("|", "/").replace("\n", " ")
+                lines.append(
+                    f"| `{r['review_id']}` | {r['case_label']} | {r['reviewer_name']} | "
+                    f"{r['reviewer_affiliation']} | {r['diagnosis_accurate']} | "
+                    f"{'Yes' if r['ipm_safety_safe'] else 'No'} | "
+                    f"{'Yes' if r['kp_zone_appropriate'] else 'No'} | "
+                    f"{r['language_clarity']} | {notes_clean} | {r['reviewed_at']} |"
+                )
+
+        output_md.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        if output_csv is not None:
+            output_csv.parent.mkdir(parents=True, exist_ok=True)
+            fieldnames = [
+                "review_id",
+                "scan_id",
+                "case_label",
+                "reviewer_name",
+                "reviewer_affiliation",
+                "diagnosis_accurate",
+                "ipm_safety_safe",
+                "kp_zone_appropriate",
+                "language_clarity",
+                "correction_notes",
+                "reviewed_at",
+            ]
+            with open(output_csv, "w", newline="", encoding="utf-8") as f:
+                writer = _csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(reviews)
+
+        return summary

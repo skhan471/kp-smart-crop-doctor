@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0",
+  "source": "Verified IPM-first extension rules from src/vision/safety_rules.py (zero fabricated dosages)",
+  "cards": [
+    {
+      "id": "ipm_first_rule",
+      "severity": "warning",
+      "title_en": "IPM-First & Zero Blind Spraying",
+      "title_ur": "آئی پی ایم (IPM) اور بغیر تصدیق اسپرے سے پرہیز",
+      "title_ps": "لومړی IPM او په اټکل سپرې مه کوئ",
+      "steps_en": [
+        "Prioritize cultural sanitation, certified healthy seed, and field scouting before any chemical application.",
+        "Never mix or spray unverified chemicals or double doses.",
+        "Confirm registered active ingredients, label rates, and pre-harvest intervals with your KP Agriculture Extension Officer."
+      ],
+      "steps_ur": [
+        "کسی بھی کیمیائی اسپرے سے پہلے کھیت کی صفائی، تصدیق شدہ بیج اور پودوں کے معائنے کو ترجیح دیں۔",
+        "غیر تصدیق شدہ زہر یا ڈبل خوراک ہرگز استعمال نہ کریں۔",
+        "رجسٹرڈ زہر، درست مقدار اور فصل کٹائی کا وقفہ مقامی محکمہ زراعت توسیع کے افسر سے تصدیق کریں۔"
+      ],
+      "steps_ps": [
+        "له کیمیاوي سپرې مخکې د کروندې پاکوالی، تصدیق شوی تخم او منظم معاینه په لومړیتوب کې وساتئ.",
+        "غیر تصدیق شوي کیمیاوي توکي یا دوه چنده اندازه مه کاروئ.",
+        "د ثبت شوې دوا نوم، اندازه او د حاصل وخت وقفه د خېبر پښتونخوا د کرنې ترویج له افسر څخه تایید کړئ."
+      ]
+    },
+    {
+      "id": "potato_late_blight_emergency",
+      "severity": "critical",
+      "title_en": "Potato Late Blight Rapid-Spread Emergency Check",
+      "title_ur": "آلو پچھیتی جھلساؤ (لیٹ بلائٹ) ہنگامی جانچ",
+      "title_ps": "د پټاټو لیٹ بلائٹ بیړنۍ معاینه",
+      "steps_en": [
+        "Inspect leaf undersides in early morning dew for fine white cottony mold around dark water-soaked blotches.",
+        "Check stems and petioles for wet dark collapse during cool humid weather.",
+        "Isolate and safely discard severely blighted volunteer plants away from seed tubers and alert your local KP Agriculture Extension Officer urgently."
+      ],
+      "steps_ur": [
+        "صبح کی نمی میں سیاہ پانی بھرے دھبوں کے نیچے باریک سفید روئیں کی جانچ کریں۔",
+        "ٹھنڈے مرطوب موسم میں نرم تنوں کے تیزی سے گلنے کا معائنہ کریں۔",
+        "متاثرہ پودے الگ کر کے تلف کریں اور فوری طور پر محکمہ زراعت توسیع کے ماہر سے رابطہ کریں۔"
+      ],
+      "steps_ps": [
+        "سهار په شبنم کې د تورو اوبو ډکو داغونو لاندې سپین وړین پوښ وګورئ.",
+        "په یخ او مرطوب هوا کې د تنې چټک خرابېدل معاینه کړئ.",
+        "سخت ناروغه بوټي جلا کړئ او ژر تر ژره د کرنې ترویج افسر خبر کړئ."
+      ]
+    },
+    {
+      "id": "photo_capture_checklist",
+      "severity": "info",
+      "title_en": "Offline Photo Checklist for Next Signal",
+      "title_ur": "سگنل آنے سے پہلے واضح تصویر بنانے کی ہدایات",
+      "title_ps": "د انټرنیټ تر راتګ پورې د روښانه عکس لارښود",
+      "steps_en": [
+        "Hold camera 15-20 cm from one single leaf in shaded natural daylight.",
+        "Turn off flash glare and focus sharply on leaf lesions.",
+        "Keep a plain background behind the leaf so crop lesions stand out clearly."
+      ],
+      "steps_ur": [
+        "دن کی قدرتی روشنی میں کیمرہ ایک پتے سے 15 تا 20 سینٹی میٹر دور رکھیں۔",
+        "فلیش بند رکھیں اور پتے کے دھبوں پر صاف فوکس کریں۔",
+        "پتے کے پیچھے سادہ پس منظر رکھیں۔"
+      ],
+      "steps_ps": [
+        "په ورځنۍ رڼا کې کمره له یوې پاڼې ۱۵-۲۰ سانتي متره لرې ونیسئ.",
+        "فلش بند کړئ او د پاڼې په داغونو فوکس وکړئ.",
+        "د پاڼې تر شا ساده شالید وساتئ."
+      ]
+    }
+  ]
+}

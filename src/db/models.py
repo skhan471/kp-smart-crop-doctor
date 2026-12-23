@@ -67,3 +67,23 @@ class TreatmentLogCreateSchema(BaseModel):
         if not s:
             raise ValueError("notes must not be empty.")
         return s
+
+
+class AgronomistReviewCreateSchema(BaseModel):
+    scan_id: Optional[str] = None
+    case_label: str = Field(min_length=1, max_length=200)
+    reviewer_name: str = Field(min_length=1, max_length=120)
+    reviewer_affiliation: str = Field(min_length=1, max_length=160)
+    diagnosis_accurate: int = Field(ge=1, le=5)
+    ipm_safety_safe: bool
+    kp_zone_appropriate: bool
+    language_clarity: int = Field(ge=1, le=5)
+    correction_notes: Optional[str] = Field(default=None, max_length=2000)
+
+    @field_validator("case_label", "reviewer_name", "reviewer_affiliation")
+    @classmethod
+    def _strip_required(cls, v: str) -> str:
+        s = v.strip()
+        if not s:
+            raise ValueError("Field must not be empty.")
+        return s

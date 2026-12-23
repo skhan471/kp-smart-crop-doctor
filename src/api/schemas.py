@@ -59,9 +59,11 @@ class AdviseResponse(BaseModel):
 
 class DiagnoseResponse(BaseModel):
     scan_id: Optional[str] = None
-    status: str  # "diagnosed" | "quality_failed" | "uncertain_or_ood"
+    status: str  # "diagnosed" | "quality_failed" | "uncertain_or_ood" | "vision_not_supported_for_crop" | "information_unavailable" | "crop_mismatch_abstention"
     requested_language: str
     advisory_language: str
+    selected_crop: Optional[str] = None
+    crop_triage: Optional[Dict[str, Any]] = None
     image_sha256: str
     quality_gate: Dict[str, Any]
     ood_assessment: Optional[Dict[str, Any]] = None
@@ -72,6 +74,16 @@ class DiagnoseResponse(BaseModel):
     ipm_safety_notice: str
     gradcam_overlay_base64: Optional[str] = None
     gradcam_heatmap_base64: Optional[str] = None
+
+
+class AgronomistSummaryResponse(BaseModel):
+    total_reviews: int
+    mean_diagnosis_accuracy: float
+    mean_language_clarity: float
+    ipm_safety_pass_rate: float
+    kp_zone_appropriate_rate: float
+    unique_reviewers: int
+    affiliations: List[str]
 
 
 class FarmerCreateRequest(BaseModel):

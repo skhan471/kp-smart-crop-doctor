@@ -35,10 +35,27 @@
 
     <!-- TAB 1: LEAF CHECK -->
     <section id="panel-scan">
+      <div id="offlineCardsBanner" class="hidden"></div>
       <div class="card">
         <div class="guide-box" id="guideTip">
           📸 Hold phone 15–20 cm from one single leaf in natural daylight.
         </div>
+
+        <label for="scanCropSelect" id="lblScanCrop">Crop Being Checked (Required)</label>
+        <select id="scanCropSelect" required>
+          <option value="">-- Select Crop (Required) --</option>
+          <option value="Apple">Apple (Camera + Knowledge)</option>
+          <option value="Maize">Maize (Camera + Knowledge)</option>
+          <option value="Potato">Potato (Camera + Knowledge)</option>
+          <option value="Wheat">Wheat (Knowledge Advisory Only)</option>
+          <option value="Sugarcane">Sugarcane (Knowledge Advisory Only)</option>
+          <option value="Citrus">Citrus / Kinnow / Malta (Knowledge Advisory Only)</option>
+          <option value="Tobacco">Tobacco (Extension Referral)</option>
+          <option value="Tomato">Tomato (Extension Referral)</option>
+          <option value="Onion">Onion (Extension Referral)</option>
+          <option value="Peach_Plum">Peach / Plum (Extension Referral)</option>
+          <option value="Unsure / Other">Unsure / Other Crop</option>
+        </select>
 
         <label for="leafInput" id="lblChoosePhoto">Take or Select Leaf Photo</label>
         <input id="leafInput" type="file" accept="image/*" capture="environment" />

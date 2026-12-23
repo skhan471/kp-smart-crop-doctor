@@ -74,6 +74,23 @@ CREATE TABLE IF NOT EXISTS treatment_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_treatments_field_time ON treatment_logs(field_id, logged_at);
+
+CREATE TABLE IF NOT EXISTS agronomist_reviews (
+    review_id TEXT PRIMARY KEY,
+    scan_id TEXT,
+    case_label TEXT NOT NULL,
+    reviewer_name TEXT NOT NULL,
+    reviewer_affiliation TEXT NOT NULL,
+    diagnosis_accurate INTEGER NOT NULL CHECK (diagnosis_accurate BETWEEN 1 AND 5),
+    ipm_safety_safe INTEGER NOT NULL CHECK (ipm_safety_safe IN (0, 1)),
+    kp_zone_appropriate INTEGER NOT NULL CHECK (kp_zone_appropriate IN (0, 1)),
+    language_clarity INTEGER NOT NULL CHECK (language_clarity BETWEEN 1 AND 5),
+    correction_notes TEXT,
+    reviewed_at TEXT NOT NULL,
+    FOREIGN KEY (scan_id) REFERENCES scan_records(scan_id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_reviews_time ON agronomist_reviews(reviewed_at);
 """
 
 

@@ -14,6 +14,7 @@
       tabJournal: "📒 My Farm Journal",
       guideTip: "📸 Hold phone 15–20 cm from one single leaf in natural daylight.",
       lblChoosePhoto: "Take or Select Leaf Photo",
+      lblScanCrop: "Crop Being Checked (Required)",
       lblAttachField: "Save Scan to Field (Optional)",
       lblScanNotes: "Field Notes (Optional)",
       lblGradcamOpt: "Include Grad-CAM Heatmap for Officer Review (+~60 KB)",
@@ -58,6 +59,7 @@
       tabJournal: "📒 میرا کھیت رجسٹر",
       guideTip: "📸 دن کی قدرتی روشنی میں کیمرہ ایک پتے سے 15 تا 20 سینٹی میٹر فاصلے پر رکھیں۔",
       lblChoosePhoto: "پتے کی تصویر بنائیں یا منتخب کریں",
+      lblScanCrop: "فصل منتخب کریں (لازمی)",
       lblAttachField: "کھیت کے ریکارڈ میں محفوظ کریں (اختیاری)",
       lblScanNotes: "کھیت کے مشاہدات (اختیاری)",
       lblGradcamOpt: "زرعی افسر کے لیے حرارتی نقشہ (Grad-CAM) شامل کریں",
@@ -102,6 +104,7 @@
       tabJournal: "📒 زما د کروندې کتابچه",
       guideTip: "📸 په روښانه ورځنۍ رڼا کې کمره د یوې پاڼې څخه ۱۵ تر ۲۰ سانتي مترو پورې ونیسئ.",
       lblChoosePhoto: "د پاڼې عکس واخلئ یا وټاکئ",
+      lblScanCrop: "د معاینې کښت وټاکئ (اړین)",
       lblAttachField: "کروندې ته ثبت کړئ (اختیاري)",
       lblScanNotes: "د کروندې یادښت (اختیاري)",
       lblGradcamOpt: "د کرنې افسر لپاره د Grad-CAM نقشه شامله کړئ",
@@ -172,6 +175,7 @@
       ["tabAskBtn", "tabAsk"],
       ["tabJournalBtn", "tabJournal"],
       ["guideTip", "guideTip"],
+      ["lblScanCrop", "lblScanCrop"],
       ["lblChoosePhoto", "lblChoosePhoto"],
       ["lblAttachField", "lblAttachField"],
       ["lblScanNotes", "lblScanNotes"],
@@ -335,6 +339,43 @@
       const ul = el("ul");
       (data.quality_gate.retake_tips || []).forEach((tip) => ul.appendChild(el("li", null, tip)));
       card.appendChild(ul);
+      out.appendChild(card);
+      return;
+    }
+
+    if (data.status === "vision_not_supported_for_crop") {
+      const card = el("div", "status-card status-card--warning");
+      const banner = (data.crop_triage && data.crop_triage.banner) || data.ood_assessment.decision_label;
+      card.appendChild(el("h3", null, banner));
+      if (data.crop_triage && data.crop_triage.extension_referral) {
+        card.appendChild(el("p", null, data.crop_triage.extension_referral));
+      }
+      card.appendChild(el("p", "muted", data.ipm_safety_notice));
+      out.appendChild(card);
+      renderAdvisoryCard(out, data.advisory);
+      return;
+    }
+
+    if (data.status === "information_unavailable") {
+      const card = el("div", "status-card status-card--warning");
+      const banner = (data.crop_triage && data.crop_triage.banner) || t("oodTitle");
+      card.appendChild(el("h3", null, banner));
+      if (data.crop_triage && data.crop_triage.extension_referral) {
+        card.appendChild(el("p", null, data.crop_triage.extension_referral));
+      }
+      card.appendChild(el("p", "muted", data.ipm_safety_notice));
+      out.appendChild(card);
+      return;
+    }
+
+    if (data.status === "crop_mismatch_abstention") {
+      const card = el("div", "status-card status-card--warning");
+      const banner = (data.crop_triage && data.crop_triage.banner) || t("oodTitle");
+      card.appendChild(el("h3", null, banner));
+      if (data.crop_triage && data.crop_triage.guidance) {
+        card.appendChild(el("p", null, data.crop_triage.guidance));
+      }
+      card.appendChild(el("p", "muted", data.ipm_safety_notice));
       out.appendChild(card);
       return;
     }
@@ -503,10 +544,53 @@
     });
   }
 
+  function updateScanButtonState() {
+    const cropVal = document.getElementById("scanCropSelect").value;
+    document.getElementById("runScanBtn").disabled = !(compressedBlob && cropVal);
+  }
+
+  async function renderOfflineEmergencyCards() {
+    const box = document.getElementById("offlineCardsBanner");
+    if (!box) return;
+    if (navigator.onLine) {
+      box.classList.add("hidden");
+      box.textContent = "";
+      return;
+    }
+    try {
+      const res = await fetch("/offline_emergency_cards.json");
+      if (!res.ok) return;
+      const payload = await res.json();
+      box.textContent = "";
+      box.className = "status-card status-card--warning";
+      box.appendChild(el("h3", null, "Offline Safety Cards (Zero Village Signal Mode)"));
+      (payload.cards || []).forEach((c) => {
+        const sub = el("div", "card");
+        const title = currentLang === "ps" ? c.title_ps : (currentLang === "ur" ? c.title_ur : c.title_en);
+        const steps = currentLang === "ps" ? c.steps_ps : (currentLang === "ur" ? c.steps_ur : c.steps_en);
+        sub.appendChild(el("strong", null, title));
+        const ul = el("ul");
+        (steps || []).forEach((s) => ul.appendChild(el("li", null, s)));
+        sub.appendChild(ul);
+        box.appendChild(sub);
+      });
+    } catch (_) {
+      // Cache unavailable
+    }
+  }
+
   function initEvents() {
     document.querySelectorAll(".chip-btn").forEach((btn) => {
-      btn.addEventListener("click", () => applyLanguage(btn.dataset.lang));
+      btn.addEventListener("click", () => {
+        applyLanguage(btn.dataset.lang);
+        renderOfflineEmergencyCards();
+      });
     });
+
+    document.getElementById("scanCropSelect").addEventListener("change", updateScanButtonState);
+
+    window.addEventListener("online", renderOfflineEmergencyCards);
+    window.addEventListener("offline", renderOfflineEmergencyCards);
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -535,17 +619,19 @@
       info.classList.remove("hidden");
       prev.src = URL.createObjectURL(compressedBlob);
       prev.classList.remove("hidden");
-      btn.disabled = false;
+      updateScanButtonState();
     });
 
     document.getElementById("runScanBtn").addEventListener("click", async () => {
-      if (!compressedBlob) return;
+      const scanCrop = document.getElementById("scanCropSelect").value;
+      if (!compressedBlob || !scanCrop) return;
       const btn = document.getElementById("runScanBtn");
       btn.disabled = true;
       btn.textContent = t("analyzing");
       try {
         const fd = new FormData();
         fd.append("file", compressedBlob, "leaf_compressed.jpg");
+        fd.append("selected_crop", scanCrop);
         fd.append("kp_agro_zone", document.getElementById("agroZoneSelect").value);
         fd.append("language", currentLang);
         const fieldId = document.getElementById("scanFieldSelect").value;
@@ -565,7 +651,7 @@
           renderScanResult(data);
         }
       } finally {
-        btn.disabled = false;
+        updateScanButtonState();
         btn.textContent = t("runScanBtn");
       }
     });
@@ -668,8 +754,12 @@
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
     applyLanguage("en");
     initEvents();
+    await renderOfflineEmergencyCards();
     await loadCapabilities();
     await refreshFieldsUI();
   });

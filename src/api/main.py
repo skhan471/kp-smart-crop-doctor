@@ -48,10 +48,16 @@ from src.explainability.gradcam import predict_and_explain
 from src.rag.retriever import normalize_crop_name
 from src.rag.generator import StructuredAdvisory
 from src.rag.ingest import get_kb_status_report
+from src.vision.crop_triage import (
+    evaluate_crop_consistency,
+    evaluate_pre_vision_crop_gate,
+    normalize_selected_crop,
+)
 from src.api.deps import AppServices, enforce_rate_limit, get_services
 from src.api.schemas import (
     AdviseRequest,
     AdviseResponse,
+    AgronomistSummaryResponse,
     CapabilitiesResponse,
     DiagnoseResponse,
     FarmerCreateRequest,
@@ -197,6 +203,26 @@ def serve_pwa_manifest() -> FileResponse:
     return FileResponse(str(manifest_file), media_type="application/manifest+json")
 
 
+@app.get("/sw.js", include_in_schema=False)
+def serve_pwa_service_worker() -> FileResponse:
+    sw_file = WEB_DIR / "sw.js"
+    if not sw_file.exists():
+        raise HTTPException(status_code=404, detail="sw.js not found.")
+    return FileResponse(
+        str(sw_file),
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/"},
+    )
+
+
+@app.get("/offline_emergency_cards.json", include_in_schema=False)
+def serve_offline_emergency_cards() -> FileResponse:
+    cards_file = WEB_DIR / "offline_emergency_cards.json"
+    if not cards_file.exists():
+        raise HTTPException(status_code=404, detail="offline_emergency_cards.json not found.")
+    return FileResponse(str(cards_file), media_type="application/json")
+
+
 @app.get("/v1/health", response_model=HealthResponse, dependencies=[Depends(enforce_rate_limit)])
 def get_health(services: AppServices = Depends(get_services)) -> HealthResponse:
     kb = get_kb_status_report()
@@ -238,6 +264,7 @@ def get_capabilities(services: AppServices = Depends(get_services)) -> Capabilit
 @app.post("/v1/diagnose", response_model=DiagnoseResponse, dependencies=[Depends(enforce_rate_limit)])
 async def diagnose_leaf_image(
     file: UploadFile = File(...),
+    selected_crop: Optional[str] = Form(default=None),
     kp_agro_zone: Optional[str] = Form(default=None),
     language: str = Form(default="en"),
     field_id: Optional[str] = Form(default=None),
@@ -252,6 +279,7 @@ async def diagnose_leaf_image(
             detail=f"Unsupported language '{language}'. Use 'en', 'ur', or 'ps'.",
         )
     advisory_lang = "ur" if req_lang == "ur" else "en"
+    norm_selected_crop = normalize_selected_crop(selected_crop)
 
     if field_id is not None and services.repo.get_field(field_id) is None:
         raise HTTPException(
@@ -274,6 +302,104 @@ async def diagnose_leaf_image(
 
     sanitized_img = guard_res.image
     ipm_notice = _get_ipm_notice_for_lang(req_lang)
+
+    # 0. Mandatory Pre-CNN Crop-Gated Triage (blocks CNN on non-vision / knowledge-only / unsure crops)
+    pre_triage = evaluate_pre_vision_crop_gate(
+        selected_crop=norm_selected_crop,
+        indexed_crops=services.retriever.get_indexed_crops(),
+    )
+    if pre_triage is not None:
+        banner = (
+            pre_triage.banner_ps
+            if req_lang == "ps"
+            else (pre_triage.banner_ur if req_lang == "ur" else pre_triage.banner_en)
+        )
+        referral = (
+            pre_triage.extension_referral_ps
+            if req_lang == "ps"
+            else (pre_triage.extension_referral_ur if req_lang == "ur" else pre_triage.extension_referral_en)
+        )
+        skipped_quality = {
+            "passed": True,
+            "skipped": True,
+            "reasons": [],
+            "metrics": {},
+            "message": "Vision classifier bypassed by crop-gated triage.",
+            "retake_tips": [],
+        }
+        triage_payload = {
+            "selected_crop": pre_triage.selected_crop,
+            "predicted_crop": None,
+            "vision_supported": False,
+            "advisory_available": pre_triage.advisory_available,
+            "mismatch_detected": False,
+            "banner": banner,
+            "extension_referral": referral,
+        }
+        ood_triage = {
+            "is_in_distribution": False,
+            "status": pre_triage.status,
+            "decision_label": banner,
+            "reasons": ["crop_outside_vision_scope"],
+            "confidence": None,
+            "margin": None,
+            "energy_score": None,
+            "min_centroid_distance": None,
+            "explanation": f"{banner} {referral}".strip(),
+        }
+
+        adv_resp: Optional[AdviseResponse] = None
+        doc_ids: List[str] = []
+        ver_status = pre_triage.status
+        if pre_triage.status == "vision_not_supported_for_crop" and pre_triage.knowledge_query:
+            adv_struct = services.generator.generate_advisory(
+                query=pre_triage.knowledge_query,
+                crop=pre_triage.selected_crop,
+                disease_class=None,
+                confidence=None,
+                language=advisory_lang,
+                agro_zone=kp_agro_zone,
+            )
+            adv_resp = _advisory_to_schema(
+                adv_struct,
+                requested_language=req_lang,
+                crop_hint=pre_triage.selected_crop,
+            )
+            doc_ids = list(adv_resp.doc_ids)
+            ver_status = adv_resp.verification_status
+
+        scan_id: Optional[str] = None
+        if field_id:
+            rec = services.repo.create_scan_record(
+                field_id=field_id,
+                image_sha256=image_sha256,
+                quality_pass=True,
+                ood_flagged=True,
+                predicted_class=None,
+                top1_prob=None,
+                margin=None,
+                differential_triggered=False,
+                late_blight_alert=False,
+                advisory_doc_ids=doc_ids,
+                verification_status=ver_status,
+                farmer_notes=farmer_notes,
+            )
+            scan_id = rec["scan_id"]
+
+        return DiagnoseResponse(
+            scan_id=scan_id,
+            status=pre_triage.status,
+            requested_language=req_lang,
+            advisory_language=(adv_resp.advisory_language if adv_resp is not None else advisory_lang),
+            selected_crop=pre_triage.selected_crop,
+            crop_triage=triage_payload,
+            image_sha256=image_sha256,
+            quality_gate=skipped_quality,
+            ood_assessment=ood_triage,
+            prediction=None,
+            advisory=adv_resp,
+            ipm_safety_notice=ipm_notice,
+        )
 
     # 1. Input Quality Gate
     q_res = assess_image_quality(sanitized_img)
@@ -432,10 +558,94 @@ async def diagnose_leaf_image(
             ipm_safety_notice=ipm_notice,
         )
 
-    # 3. Differential Diagnosis + Asymmetric Safety Rules + Grounded RAG Advisory
+    # 3. Crop Consistency Gate + Differential Diagnosis + Asymmetric Safety Rules + Grounded RAG Advisory
     pred_class = pred_res["predicted_class"]
     confidence = float(pred_res["confidence"])
     crop_name = _extract_crop_from_class(pred_class)
+
+    prediction_payload = {
+        "predicted_class": pred_class,
+        "crop": crop_name,
+        "confidence": round(confidence, 4),
+        "top2_predictions": [
+            {
+                "class_name": p["class_name"],
+                "confidence": round(float(p["confidence"]), 4),
+            }
+            for p in pred_res["top2_predictions"]
+        ],
+    }
+
+    overlay_b64 = None
+    heatmap_b64 = None
+    if include_gradcam:
+        overlay_b64 = _encode_rgb_array_to_base64_jpeg(pred_res["gradcam_overlay"])
+        heatmap_b64 = _encode_rgb_array_to_base64_jpeg(pred_res["gradcam_heatmap"])
+
+    mismatch = evaluate_crop_consistency(norm_selected_crop, pred_class)
+    if mismatch is not None:
+        mm_headline = (
+            mismatch.headline_ps
+            if req_lang == "ps"
+            else (mismatch.headline_ur if req_lang == "ur" else mismatch.headline_en)
+        )
+        mm_guidance = (
+            mismatch.guidance_ps
+            if req_lang == "ps"
+            else (mismatch.guidance_ur if req_lang == "ur" else mismatch.guidance_en)
+        )
+        mm_ood = dict(ood_payload)
+        mm_ood["is_in_distribution"] = False
+        mm_ood["status"] = "crop_mismatch_abstention"
+        mm_ood["decision_label"] = mm_headline
+        mm_ood["reasons"] = list(mm_ood.get("reasons", [])) + ["crop_selection_mismatch"]
+        mm_ood["explanation"] = mm_guidance
+
+        scan_id = None
+        if field_id:
+            rec = services.repo.create_scan_record(
+                field_id=field_id,
+                image_sha256=image_sha256,
+                quality_pass=True,
+                ood_flagged=True,
+                predicted_class=pred_class,
+                top1_prob=round(confidence, 4),
+                margin=round(ood_res.margin, 4),
+                differential_triggered=False,
+                late_blight_alert=False,
+                advisory_doc_ids=[],
+                verification_status="crop_mismatch_abstention",
+                farmer_notes=farmer_notes,
+            )
+            scan_id = rec["scan_id"]
+
+        return DiagnoseResponse(
+            scan_id=scan_id,
+            status="crop_mismatch_abstention",
+            requested_language=req_lang,
+            advisory_language=advisory_lang,
+            selected_crop=norm_selected_crop,
+            crop_triage={
+                "selected_crop": mismatch.selected_crop,
+                "predicted_crop": mismatch.predicted_crop,
+                "predicted_class": mismatch.predicted_class,
+                "vision_supported": True,
+                "advisory_available": False,
+                "mismatch_detected": True,
+                "banner": mm_headline,
+                "guidance": mm_guidance,
+            },
+            image_sha256=image_sha256,
+            quality_gate=quality_payload,
+            ood_assessment=mm_ood,
+            prediction=prediction_payload,
+            differential_diagnosis=None,
+            safety_alerts=[],
+            advisory=None,
+            ipm_safety_notice=ipm_notice,
+            gradcam_overlay_base64=overlay_b64,
+            gradcam_heatmap_base64=heatmap_b64,
+        )
 
     diff = build_differential_diagnosis(pred_res["top2_predictions"])
     diff_payload = None
@@ -472,12 +682,6 @@ async def diagnose_leaf_image(
     )
     adv_resp = _advisory_to_schema(adv_struct, requested_language=req_lang, crop_hint=crop_name)
 
-    overlay_b64 = None
-    heatmap_b64 = None
-    if include_gradcam:
-        overlay_b64 = _encode_rgb_array_to_base64_jpeg(pred_res["gradcam_overlay"])
-        heatmap_b64 = _encode_rgb_array_to_base64_jpeg(pred_res["gradcam_heatmap"])
-
     scan_id = None
     if field_id:
         rec = services.repo.create_scan_record(
@@ -496,24 +700,19 @@ async def diagnose_leaf_image(
         )
         scan_id = rec["scan_id"]
 
-    prediction_payload = {
-        "predicted_class": pred_class,
-        "crop": crop_name,
-        "confidence": round(confidence, 4),
-        "top2_predictions": [
-            {
-                "class_name": p["class_name"],
-                "confidence": round(float(p["confidence"]), 4),
-            }
-            for p in pred_res["top2_predictions"]
-        ],
-    }
-
     return DiagnoseResponse(
         scan_id=scan_id,
         status="diagnosed",
         requested_language=req_lang,
         advisory_language=adv_resp.advisory_language,
+        selected_crop=norm_selected_crop,
+        crop_triage={
+            "selected_crop": norm_selected_crop,
+            "predicted_crop": crop_name,
+            "vision_supported": True,
+            "advisory_available": adv_resp.status == "grounded",
+            "mismatch_detected": False,
+        },
         image_sha256=image_sha256,
         quality_gate=quality_payload,
         ood_assessment=ood_payload,
@@ -646,3 +845,15 @@ def create_treatment_log(
         )
     except (ValueError, ValidationError) as err:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(err)) from err
+
+
+@app.get(
+    "/v1/audit/agronomist-summary",
+    response_model=AgronomistSummaryResponse,
+    dependencies=[Depends(enforce_rate_limit)],
+)
+def get_agronomist_audit_summary(
+    services: AppServices = Depends(get_services),
+) -> AgronomistSummaryResponse:
+    """Return read-only aggregate human agronomist clinical validation metrics."""
+    return AgronomistSummaryResponse(**services.repo.get_agronomist_summary())

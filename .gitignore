@@ -55,6 +55,7 @@ models/*.onnx
 models/*.tflite
 models/*.bin
 models/checkpoints/
+models/candidates/
 !models/.gitkeep
 
 # Vector Database & Retrieval Cache

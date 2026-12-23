@@ -33,8 +33,19 @@ from src.security.upload_guard import validate_and_sanitize_upload, UploadValida
 from src.vision.model import load_vision_checkpoint
 from src.vision.quality_gate import assess_image_quality
 from src.vision.ood_detector import OODDetector
+from src.vision.safety_rules import IPM_SAFETY_NOTICE_EN, IPM_SAFETY_NOTICE_UR
+from src.vision.crop_triage import (
+    KNOWLEDGE_ONLY_CROPS,
+    UNSURE_CROP_LABEL,
+    VISION_SUPPORTED_CROPS,
+    evaluate_crop_consistency,
+    evaluate_pre_vision_crop_gate,
+    normalize_selected_crop,
+)
+from src.db.repository import FarmJournalRepository
 from src.explainability.gradcam import predict_and_explain
 from src.rag.generator import GroundedAdvisoryGenerator, StructuredAdvisory
+from src.rag.retriever import normalize_crop_name
 from src.app.demo_samples import DEMO_SAMPLES, get_demo_sample_keys, load_demo_image
 from src.app.ui_components import (
     inject_custom_css,
@@ -78,6 +89,12 @@ def get_cached_ood_detector():
     """Load and cache the centroid-backed OOD and uncertainty detector."""
     logger.info("Initializing cached OODDetector...")
     return OODDetector()
+
+
+@st.cache_resource(show_spinner=False)
+def get_cached_repository():
+    """Load and cache FarmJournalRepository (SQLite farm & agronomist audit store)."""
+    return FarmJournalRepository(db_path=config.DATABASE_PATH)
 
 
 def extract_crop_name(class_name: str) -> str:
@@ -190,6 +207,27 @@ def main():
                     selected_image = None
 
         st.markdown("---")
+        st.markdown("### 🌱 " + ("زیرِ معائنہ فصل (لازمی)" if is_urdu else "Crop Being Inspected (Required)"))
+        crop_selector_options = [
+            "-- Select Crop (Required) --",
+            *VISION_SUPPORTED_CROPS,
+            *KNOWLEDGE_ONLY_CROPS,
+            UNSURE_CROP_LABEL,
+        ]
+        default_crop_idx = 0
+        if selected_sample_key and selected_sample_key in DEMO_SAMPLES:
+            demo_crop = normalize_crop_name(DEMO_SAMPLES[selected_sample_key]["crop"])
+            if demo_crop in crop_selector_options:
+                default_crop_idx = crop_selector_options.index(demo_crop)
+        selected_crop_choice = st.selectbox(
+            "فصل کا انتخاب کریں:" if is_urdu else "Select Farmer's Crop:",
+            options=crop_selector_options,
+            index=default_crop_idx,
+            key=f"crop_selector_{input_mode}_{selected_sample_key}",
+            help="Prevents unsupported crops (e.g. Citrus, Wheat) from being forced through the 11-class Apple/Maize/Potato CNN.",
+        )
+
+        st.markdown("---")
         st.markdown("### 🎛️ " + ("ایکس رے کنٹرولز" if is_urdu else "XAI Controls"))
         alpha_slider = st.slider(
             "حرارتی نقشے کا امتزاج (Heatmap Opacity α):" if is_urdu else "Grad-CAM Heatmap Blend (α):",
@@ -236,6 +274,119 @@ def main():
             f"- **{'سرکاری بلیٹن کے منتظر (Pending Official Bulletins — Abstains)' if is_urdu else 'Pending Verified Bulletins (Refuses to Guess)'}:** {', '.join(kb_only_pending)}"
         )
 
+    tab_diag, tab_audit = st.tabs(
+        [
+            "🔬 تشخیص و زرعی رہنمائی (Leaf Diagnosis)" if is_urdu else "🔬 Leaf Diagnosis & Advisory",
+            "🩺 ماہرینِ زراعت آڈٹ (Agronomist Blind Audit)" if is_urdu else "🩺 Agronomist Blind Audit",
+        ]
+    )
+
+    with tab_audit:
+        _render_agronomist_audit_tab(is_urdu=is_urdu)
+
+    with tab_diag:
+        _render_diagnosis_tab(
+            selected_image=selected_image,
+            selected_crop_choice=selected_crop_choice,
+            selected_agro_zone=selected_agro_zone,
+            alpha_slider=alpha_slider,
+            generator=generator,
+            indexed_crops=indexed_crops,
+            is_urdu=is_urdu,
+            lang_code=lang_code,
+        )
+
+
+def _render_agronomist_audit_tab(is_urdu: bool) -> None:
+    """Render ARI Tarnab / UAP Agronomist Blind Clinical Validation Console."""
+    repo = get_cached_repository()
+    summary = repo.get_agronomist_summary()
+
+    st.markdown(
+        f"### {'🩺 ماہرینِ زراعت کی کلینیکل توثیق (Agronomist Blind Audit)' if is_urdu else '🩺 Agronomist Blind Clinical Validation Console (ARI Tarnab / UAP)'}"
+    )
+    st.caption(
+        "Log structured human agronomist evaluations for diagnostic accuracy, IPM chemical safety, "
+        "KP agro-zone fit, and bilingual clarity. Zero reviews = zero accuracy claims."
+    )
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Total Human Reviews", summary["total_reviews"])
+    c2.metric("Mean Accuracy (1-5)", f"{summary['mean_diagnosis_accuracy']:.2f}")
+    c3.metric("IPM Safety Pass", f"{summary['ipm_safety_pass_rate'] * 100:.1f}%")
+    c4.metric("KP Zone Fit", f"{summary['kp_zone_appropriate_rate'] * 100:.1f}%")
+
+    with st.form("agronomist_review_form", clear_on_submit=True):
+        case_label = st.text_input("Case Label / Leaf Sample ID", placeholder="e.g. KP-Swat-Potato-04")
+        col_a, col_b = st.columns(2)
+        reviewer_name = col_a.text_input("Reviewer Name", placeholder="e.g. Dr. Ahmad Ali")
+        reviewer_affiliation = col_b.selectbox(
+            "Affiliation / Institution",
+            options=[
+                "ARI Tarnab, Peshawar",
+                "University of Agriculture, Peshawar (UAP)",
+                "CCRI Pirsabak, Nowshera",
+                "SCRI Mardan",
+                "ARI Mingora, Swat",
+                "KP Agriculture Extension Wing",
+            ],
+        )
+        col_c, col_d, col_e = st.columns(3)
+        diagnosis_accurate = col_c.slider("Diagnosis Accuracy (1-5)", min_value=1, max_value=5, value=4)
+        language_clarity = col_d.slider("Language Clarity (1-5)", min_value=1, max_value=5, value=4)
+        scan_id_input = col_e.text_input("Linked Scan ID (Optional)", value="")
+
+        col_f, col_g = st.columns(2)
+        ipm_safety_safe = col_f.checkbox("IPM & Chemical Safety Verified Safe", value=True)
+        kp_zone_appropriate = col_g.checkbox("KP Agro-Ecological Zone Appropriate", value=True)
+        correction_notes = st.text_area("Agronomist Correction Notes / Field Observations", height=90)
+        submitted = st.form_submit_button("Save Clinical Review")
+
+        if submitted:
+            if not case_label.strip() or not reviewer_name.strip():
+                st.error("Please enter both Case Label and Reviewer Name.")
+            else:
+                try:
+                    rec = repo.create_agronomist_review(
+                        case_label=case_label.strip(),
+                        reviewer_name=reviewer_name.strip(),
+                        reviewer_affiliation=reviewer_affiliation,
+                        diagnosis_accurate=int(diagnosis_accurate),
+                        ipm_safety_safe=bool(ipm_safety_safe),
+                        kp_zone_appropriate=bool(kp_zone_appropriate),
+                        language_clarity=int(language_clarity),
+                        correction_notes=correction_notes.strip() or None,
+                        scan_id=scan_id_input.strip() or None,
+                    )
+                    st.success(f"Saved review `{rec['review_id']}` cleanly.")
+                except Exception as err:
+                    st.error(f"Could not save review: {err}")
+
+    reviews = repo.list_agronomist_reviews()
+    if reviews:
+        st.dataframe(reviews, use_container_width=True)
+    else:
+        st.info("No human agronomist blind reviews have been submitted yet.")
+
+    if st.button("Export Validation Report (`docs/AGRONOMIST_VALIDATION_REPORT.md`)", key="export_agro_report"):
+        md_out = config.PROJECT_ROOT / "docs" / "AGRONOMIST_VALIDATION_REPORT.md"
+        csv_out = config.EVALUATION_DIR / "agronomist_validation_log.csv"
+        repo.export_agronomist_report(output_md=md_out, output_csv=csv_out)
+        st.success(f"Exported report to `{md_out.name}` and `{csv_out.name}`.")
+
+
+def _render_diagnosis_tab(
+    selected_image: Optional[Image.Image],
+    selected_crop_choice: str,
+    selected_agro_zone: str,
+    alpha_slider: float,
+    generator: GroundedAdvisoryGenerator,
+    indexed_crops: Any,
+    is_urdu: bool,
+    lang_code: str,
+) -> None:
+    norm_selected_crop = normalize_selected_crop(selected_crop_choice)
+
     if selected_image is None:
         # Prompt user to choose an image, while still enabling Category 3 text Q&A
         st.info(
@@ -250,6 +401,58 @@ def main():
             language=lang_code,
             context_agro_zone=selected_agro_zone,
         )
+        return
+
+    if norm_selected_crop is None:
+        st.warning(
+            "⚠️ براہ کرم پتے کا تجزیہ شروع کرنے سے پہلے سائیڈ بار میں زیرِ معائنہ فصل منتخب کریں۔"
+            if is_urdu
+            else "⚠️ Please select the crop being inspected in the sidebar before running leaf classification."
+        )
+        render_followup_qa(
+            generator=generator,
+            context_crop=None,
+            context_disease=None,
+            language=lang_code,
+            context_agro_zone=selected_agro_zone,
+        )
+        return
+
+    # Mandatory Pre-CNN Crop-Gated Triage
+    pre_triage = evaluate_pre_vision_crop_gate(norm_selected_crop, indexed_crops=indexed_crops)
+    if pre_triage is not None:
+        banner = pre_triage.banner_ur if is_urdu else pre_triage.banner_en
+        referral = pre_triage.extension_referral_ur if is_urdu else pre_triage.extension_referral_en
+        st.image(selected_image, width=280, caption=pre_triage.selected_crop)
+        if pre_triage.status == "vision_not_supported_for_crop" and pre_triage.knowledge_query:
+            st.warning(f"🌾 **{banner}**")
+            st.info(f"🛡️ {referral}")
+            advisory = generator.generate_advisory(
+                query=pre_triage.knowledge_query,
+                crop=pre_triage.selected_crop,
+                disease_class=None,
+                confidence=None,
+                language=lang_code,
+                agro_zone=selected_agro_zone,
+            )
+            render_structured_advisory(advisory, language=lang_code)
+            render_followup_qa(
+                generator=generator,
+                context_crop=pre_triage.selected_crop,
+                context_disease=None,
+                language=lang_code,
+                context_agro_zone=selected_agro_zone,
+            )
+        else:
+            st.error(f"🛑 **{banner}**")
+            st.info(f"🛡️ {referral}")
+            render_followup_qa(
+                generator=generator,
+                context_crop=None,
+                context_disease=None,
+                language=lang_code,
+                context_agro_zone=selected_agro_zone,
+            )
         return
 
     # Step 0A: Pre-inference Input Quality Gate (Resolution, Blur, Exposure)
@@ -297,6 +500,21 @@ def main():
     pred_class = prediction_result["predicted_class"]
     confidence = prediction_result["confidence"]
     crop_name = extract_crop_name(pred_class)
+
+    # Mandatory Crop-Consistency Gate (withholds spray advice when CNN disagrees with selected crop)
+    mismatch = evaluate_crop_consistency(norm_selected_crop, pred_class)
+    if mismatch is not None:
+        st.error(f"🛑 **{mismatch.headline_ur if is_urdu else mismatch.headline_en}**")
+        st.warning(mismatch.guidance_ur if is_urdu else mismatch.guidance_en)
+        st.info(f"🛡️ {IPM_SAFETY_NOTICE_UR if is_urdu else IPM_SAFETY_NOTICE_EN}")
+        render_followup_qa(
+            generator=generator,
+            context_crop=norm_selected_crop,
+            context_disease=None,
+            language=lang_code,
+            context_agro_zone=selected_agro_zone,
+        )
+        return
 
     # Step 3: Render Classification and Top-2 Prediction Metrics
     render_prediction_card(prediction_result, language=lang_code)
