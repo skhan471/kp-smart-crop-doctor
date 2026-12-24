@@ -27,15 +27,19 @@ import pandas as pd
 from PIL import Image, ImageDraw
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 import torchvision.transforms as transforms
 
 from evaluation.metrics import compute_classification_metrics
 from src import config
 from src.data.split import extract_leaf_id
 from src.utils import get_device, get_logger, set_seed
+from src.vision.crop_triage import evaluate_crop_consistency
 from src.vision.model import count_parameters, create_model
+from src.vision.ood_detector import OODDetector, extract_penultimate_and_logits
 from src.vision.preprocessing import coerce_rgb_pil
+from src.vision.quality_gate import assess_image_quality
+from src.vision.safety_rules import evaluate_asymmetric_safety_alerts
 
 logger = get_logger(__name__)
 
@@ -196,7 +200,7 @@ def partition_field_v2_records(
 
 
 class FieldDatasetV2(Dataset):
-    """Dataset loader for manifest CSVs supporting RGB coercion and 320px transforms."""
+    """Dataset loader for manifest CSVs supporting cross-platform relative paths and 320px transforms."""
 
     def __init__(
         self,
@@ -215,21 +219,219 @@ class FieldDatasetV2(Dataset):
             self.class_to_idx = dict(class_to_idx)
         self.classes = sorted(self.class_to_idx.keys(), key=lambda c: self.class_to_idx[c])
 
+        if "sample_weight" in self.df.columns:
+            self.sample_weights = self.df["sample_weight"].fillna(1.0).astype(float).tolist()
+        else:
+            self.sample_weights = [1.0] * len(self.df)
+
     def __len__(self) -> int:
         return len(self.df)
 
+    def _resolve_image_path(self, row: Any) -> Path:
+        if "relative_path" in row and pd.notna(row["relative_path"]):
+            rel_norm = str(row["relative_path"]).replace("\\", "/").strip()
+            candidate = config.PROJECT_ROOT / rel_norm
+            if candidate.exists():
+                return candidate
+        if "file_path" in row and pd.notna(row["file_path"]):
+            p = Path(str(row["file_path"]))
+            if p.exists():
+                return p
+        raise FileNotFoundError(f"Image path could not be resolved from row: {dict(row)}")
+
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, int]:
         row = self.df.iloc[idx]
-        p = Path(str(row["file_path"]))
-        if not p.exists() and "relative_path" in row and pd.notna(row["relative_path"]):
-            alt = config.PROJECT_ROOT / str(row["relative_path"])
-            if alt.exists():
-                p = alt
+        p = self._resolve_image_path(row)
         img = coerce_rgb_pil(p)
         if self.transform is not None:
             img = self.transform(img)
         label = self.class_to_idx[str(row["class_name"])]
         return img, label
+
+
+@torch.no_grad()
+def compute_candidate_v2_centroids(
+    model: nn.Module,
+    train_csv: Path,
+    class_to_idx: Dict[str, int],
+    val_csv: Optional[Path],
+    output_path: Path,
+    batch_size: int = 64,
+) -> Path:
+    """Compute 960-D penultimate class centroids strictly from train_csv using 320px v2 transforms."""
+    ordered_classes = [k for k, _ in sorted(class_to_idx.items(), key=lambda kv: kv[1])]
+    train_loader = DataLoader(
+        FieldDatasetV2(train_csv, transform=get_field_eval_transforms_v2(), class_to_idx=class_to_idx),
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=0,
+    )
+
+    emb_batches: List[np.ndarray] = []
+    label_batches: List[np.ndarray] = []
+    for xb, yb in train_loader:
+        emb_np, _ = extract_penultimate_and_logits(model, xb)
+        if emb_np is None:
+            raise ValueError("Model must expose penultimate embeddings for centroid calibration.")
+        emb_batches.append(emb_np)
+        label_batches.append(yb.numpy())
+
+    all_embs = np.concatenate(emb_batches, axis=0)
+    all_labels = np.concatenate(label_batches, axis=0)
+    all_embs_norm = all_embs / np.clip(np.linalg.norm(all_embs, axis=1, keepdims=True), 1e-8, None)
+
+    centroids: List[np.ndarray] = []
+    for cls_idx in range(len(ordered_classes)):
+        cls_vecs = all_embs_norm[all_labels == cls_idx]
+        if len(cls_vecs) == 0:
+            raise ValueError(f"Zero training samples found for class index {cls_idx} during centroid calibration.")
+        centroid = cls_vecs.mean(axis=0)
+        centroid = centroid / np.clip(np.linalg.norm(centroid), 1e-8, None)
+        centroids.append(centroid)
+    centroid_matrix = np.stack(centroids, axis=0).astype(np.float32)
+
+    val_metrics: Dict[str, float] = {}
+    if val_csv is not None and val_csv.exists():
+        val_loader = DataLoader(
+            FieldDatasetV2(val_csv, transform=get_field_eval_transforms_v2(), class_to_idx=class_to_idx),
+            batch_size=batch_size,
+            shuffle=False,
+            num_workers=0,
+        )
+        v_embs, v_logits = [], []
+        for xb, _ in val_loader:
+            emb_np, lg_np = extract_penultimate_and_logits(model, xb)
+            v_embs.append(emb_np)
+            v_logits.append(lg_np)
+        ve = np.concatenate(v_embs, axis=0)
+        vl = np.concatenate(v_logits, axis=0)
+        ve_n = ve / np.clip(np.linalg.norm(ve, axis=1, keepdims=True), 1e-8, None)
+        cos_dist = 1.0 - np.max(ve_n @ centroid_matrix.T, axis=1)
+        lmax = vl.max(axis=1, keepdims=True)
+        energy = -(np.log(np.exp(vl - lmax).sum(axis=1)) + lmax.squeeze(1))
+        val_metrics = {
+            "val_cos_dist_p95": float(np.percentile(cos_dist, 95)),
+            "val_cos_dist_p99": float(np.percentile(cos_dist, 99)),
+            "val_energy_p95": float(np.percentile(energy, 95)),
+            "val_energy_p99": float(np.percentile(energy, 99)),
+        }
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(
+        output_path,
+        centroids=centroid_matrix,
+        class_names=np.asarray(ordered_classes, dtype=object),
+        train_samples=np.asarray([len(all_labels)], dtype=np.int64),
+        val_cos_dist_p95=np.asarray([val_metrics.get("val_cos_dist_p95", np.nan)], dtype=np.float32),
+        val_cos_dist_p99=np.asarray([val_metrics.get("val_cos_dist_p99", np.nan)], dtype=np.float32),
+        val_energy_p95=np.asarray([val_metrics.get("val_energy_p95", np.nan)], dtype=np.float32),
+        val_energy_p99=np.asarray([val_metrics.get("val_energy_p99", np.nan)], dtype=np.float32),
+    )
+    return output_path
+
+
+@torch.no_grad()
+def evaluate_plantdoc_test_for_candidate(
+    model: nn.Module,
+    plantdoc_root: Path,
+    class_names: List[str],
+    centroids_path: Path,
+) -> Dict[str, Any]:
+    """Evaluate a candidate 320px v2 model on untouched PlantDoc `test/` images."""
+    from evaluation.plantdoc_baseline import _compute_overlapping_metrics, collect_mapped_plantdoc_samples
+
+    collected = collect_mapped_plantdoc_samples(
+        split_dir=Path(plantdoc_root) / "test",
+        target_classes=class_names,
+    )
+    samples = collected["samples"]
+    overlapping_classes = collected["present_target_classes"]
+    transform = get_field_eval_transforms_v2()
+    ood_detector = OODDetector(centroids_path=centroids_path)
+    model.eval()
+
+    y_true_raw, y_pred_raw, y_top2_raw = [], [], []
+    y_true_acc, y_pred_acc, y_top2_acc = [], [], []
+    quality_reject_count = 0
+    ood_reject_count = 0
+    crop_mismatch_count = 0
+    lb_alert_count = 0
+    lb_total = 0
+
+    for item in samples:
+        pil_img = coerce_rgb_pil(Path(item["file_path"]))
+        gt = item["ground_truth_class"]
+        gt_crop = item["crop"]
+
+        q_res = assess_image_quality(pil_img)
+        if not q_res.passed:
+            quality_reject_count += 1
+
+        tensor = transform(pil_img).unsqueeze(0)
+        emb_np, logits_np = extract_penultimate_and_logits(model, tensor)
+        logits = logits_np[0]
+        lg_s = logits - np.max(logits)
+        probs = np.exp(lg_s) / np.sum(np.exp(lg_s))
+        sorted_idx = np.argsort(probs)[::-1]
+        pred_cls = class_names[int(sorted_idx[0])]
+        top2_cls = class_names[int(sorted_idx[1])]
+
+        ood_res = ood_detector.score_tensors(logits=logits, embedding=(emb_np[0] if emb_np is not None else None))
+        if not ood_res.is_in_distribution:
+            ood_reject_count += 1
+
+        mismatch = evaluate_crop_consistency(gt_crop, pred_cls)
+        if mismatch is not None:
+            crop_mismatch_count += 1
+
+        alerts = evaluate_asymmetric_safety_alerts(
+            {
+                "predicted_class": pred_cls,
+                "confidence": float(probs[int(sorted_idx[0])]),
+                "top2_predictions": [
+                    {"class_name": pred_cls, "confidence": float(probs[int(sorted_idx[0])])},
+                    {"class_name": top2_cls, "confidence": float(probs[int(sorted_idx[1])])},
+                ],
+                "all_predictions": [
+                    {"class_name": class_names[int(i)], "confidence": float(probs[int(i)])}
+                    for i in sorted_idx
+                ],
+            }
+        )
+        if gt == LATE_BLIGHT_CLASS:
+            lb_total += 1
+            if any(a.rule_id == "late_blight_escalation" for a in alerts):
+                lb_alert_count += 1
+
+        y_true_raw.append(gt)
+        y_pred_raw.append(pred_cls)
+        y_top2_raw.append([pred_cls, top2_cls])
+        if q_res.passed and ood_res.is_in_distribution and mismatch is None:
+            y_true_acc.append(gt)
+            y_pred_acc.append(pred_cls)
+            y_top2_acc.append([pred_cls, top2_cls])
+
+    raw_metrics = _compute_overlapping_metrics(y_true_raw, y_pred_raw, y_top2_raw, overlapping_classes, class_names)
+    # Provide canonical macro_f1 alias for promotion gate compatibility
+    raw_metrics["macro_f1"] = raw_metrics.get("macro_f1_overlap8", 0.0)
+    gated_metrics = _compute_overlapping_metrics(y_true_acc, y_pred_acc, y_top2_acc, overlapping_classes, class_names)
+    n = len(y_true_raw)
+
+    return {
+        "evaluated_images": n,
+        "raw_cnn_metrics": raw_metrics,
+        "gated_accepted_metrics": gated_metrics,
+        "gating_statistics": {
+            "quality_rejected_count": quality_reject_count,
+            "quality_rejection_rate": round(quality_reject_count / n, 4) if n else 0.0,
+            "ood_flagged_count": ood_reject_count,
+            "ood_false_rejection_rate": round(ood_reject_count / n, 4) if n else 0.0,
+            "crop_mismatch_abstained_count": crop_mismatch_count,
+            "pipeline_accepted_count": len(y_true_acc),
+            "pipeline_coverage": round(len(y_true_acc) / n, 4) if n else 0.0,
+            "late_blight_escalation_capture_rate_on_lb": round(lb_alert_count / lb_total, 4) if lb_total else None,
+        },
+    }
 
 
 @torch.no_grad()
@@ -335,12 +537,15 @@ def run_v2_training(
     val_csv: Path,
     lab_test_csv: Optional[Path] = None,
     field_test_csv: Optional[Path] = None,
+    plantdoc_test_dir: Optional[Path] = None,
     output_dir: Optional[Path] = None,
+    checkpoint_name: Optional[str] = None,
     backbone_name: str = "mobilenet_v3_large",
     epochs: int = 8,
     batch_size: int = 32,
     learning_rate: float = 2e-4,
     pretrained: bool = True,
+    use_weighted_sampler: bool = True,
     random_seed: int = 42,
     device_name: str = "auto",
 ) -> Dict[str, Any]:
@@ -356,7 +561,18 @@ def run_v2_training(
     class_names = train_ds.classes
     num_classes = len(class_names)
 
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=0)
+    has_variable_weights = len(set(round(w, 4) for w in train_ds.sample_weights)) > 1
+    if use_weighted_sampler and has_variable_weights:
+        gen = torch.Generator().manual_seed(random_seed)
+        sampler = WeightedRandomSampler(
+            weights=torch.DoubleTensor(train_ds.sample_weights),
+            num_samples=len(train_ds),
+            replacement=True,
+            generator=gen,
+        )
+        train_loader = DataLoader(train_ds, batch_size=batch_size, sampler=sampler, num_workers=0)
+    else:
+        train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=0)
     val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=0)
 
     model = create_model(backbone_name=backbone_name, num_classes=num_classes, pretrained=pretrained, dropout=0.25)
@@ -367,7 +583,8 @@ def run_v2_training(
 
     best_val_f1 = -1.0
     best_epoch = 1
-    ckpt_path = target_dir / f"{backbone_name}_v2_candidate.pt"
+    ckpt_filename = checkpoint_name or f"{backbone_name}_v2_candidate.pt"
+    ckpt_path = target_dir / ckpt_filename
     history: List[Dict[str, Any]] = []
 
     for epoch in range(1, epochs + 1):
@@ -424,9 +641,19 @@ def run_v2_training(
                 ckpt_path,
             )
 
-    # Reload best candidate checkpoint for separate Lab Test and External Field Test evaluation
+    # Reload best candidate checkpoint for centroids + separate Lab Test and Field Test evaluation
     ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
     model.load_state_dict(ckpt["model_state_dict"])
+
+    centroids_filename = f"{ckpt_path.stem}_centroids.npz"
+    centroids_path = compute_candidate_v2_centroids(
+        model=model,
+        train_csv=train_csv,
+        class_to_idx=train_ds.class_to_idx,
+        val_csv=val_csv,
+        output_path=target_dir / centroids_filename,
+        batch_size=batch_size,
+    )
 
     lab_metrics = (
         evaluate_split_v2(model, lab_test_csv, class_names, train_ds.class_to_idx, device, batch_size)
@@ -438,18 +665,31 @@ def run_v2_training(
         if field_test_csv is not None
         else None
     )
-    gate = evaluate_promotion_gate(field_metrics) if field_metrics is not None else None
+    plantdoc_metrics = (
+        evaluate_plantdoc_test_for_candidate(model, plantdoc_test_dir, class_names, centroids_path)
+        if plantdoc_test_dir is not None
+        else None
+    )
+    gate_source = (
+        field_metrics
+        if field_metrics is not None
+        else (plantdoc_metrics["raw_cnn_metrics"] if plantdoc_metrics is not None else None)
+    )
+    gate = evaluate_promotion_gate(gate_source) if gate_source is not None else None
 
     report = {
         "pipeline_version": "field_v2",
         "backbone_name": backbone_name,
         "checkpoint_path": str(ckpt_path),
+        "centroids_path": str(centroids_path),
+        "weighted_sampler_active": bool(use_weighted_sampler and has_variable_weights),
         "best_epoch": best_epoch,
         "best_val_macro_f1": round(best_val_f1, 4),
         "parameter_counts": count_parameters(model),
         "history": history,
         "lab_test_metrics": lab_metrics,
         "external_field_test_metrics": field_metrics,
+        "plantdoc_test_metrics": plantdoc_metrics,
         "promotion_gate": gate,
     }
     report_path = target_dir / "candidate_eval_report.json"
@@ -542,8 +782,10 @@ def evaluate_candidate_artifact(
     if target.suffix.lower() == ".json":
         report = json.loads(target.read_text(encoding="utf-8"))
         ext_metrics = report.get("external_field_test_metrics")
+        if ext_metrics is None and report.get("plantdoc_test_metrics"):
+            ext_metrics = report["plantdoc_test_metrics"].get("raw_cnn_metrics")
         if ext_metrics is None:
-            raise ValueError("Candidate report JSON is missing 'external_field_test_metrics'.")
+            raise ValueError("Candidate report JSON is missing 'external_field_test_metrics' and 'plantdoc_test_metrics'.")
         gate = evaluate_promotion_gate(
             ext_metrics,
             min_macro_f1=min_macro_f1,
@@ -553,6 +795,7 @@ def evaluate_candidate_artifact(
             "artifact": str(target),
             "lab_test_metrics": report.get("lab_test_metrics"),
             "external_field_test_metrics": ext_metrics,
+            "plantdoc_test_metrics": report.get("plantdoc_test_metrics"),
             "promotion_gate": gate,
         }
 
@@ -596,12 +839,15 @@ def main() -> None:
     parser.add_argument("--val-csv", type=Path, default=None)
     parser.add_argument("--lab-test-csv", type=Path, default=None)
     parser.add_argument("--field-test-csv", type=Path, default=None)
+    parser.add_argument("--plantdoc-test-dir", type=Path, default=None)
     parser.add_argument("--output-dir", type=Path, default=None)
+    parser.add_argument("--checkpoint-name", type=str, default=None)
     parser.add_argument("--epochs", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--no-pretrained", action="store_true")
+    parser.add_argument("--no-weighted-sampler", action="store_true")
     args = parser.parse_args()
 
     if args.evaluate_candidate is not None:
@@ -634,11 +880,14 @@ def main() -> None:
         val_csv=args.val_csv,
         lab_test_csv=args.lab_test_csv,
         field_test_csv=args.field_test_csv,
+        plantdoc_test_dir=args.plantdoc_test_dir,
         output_dir=args.output_dir,
+        checkpoint_name=args.checkpoint_name,
         epochs=args.epochs,
         batch_size=args.batch_size,
         learning_rate=args.lr,
         pretrained=not args.no_pretrained,
+        use_weighted_sampler=not args.no_weighted_sampler,
         random_seed=args.seed,
     )
     print(json.dumps(res["promotion_gate"] or {"checkpoint_path": res["checkpoint_path"]}, indent=2))

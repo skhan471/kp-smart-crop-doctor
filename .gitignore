@@ -95,6 +95,7 @@ kp_real_data/
 social_field_images/
 data/external_plantdoc/
 data/kp_field_photos/
+data/*.zip
 data/*.db
 *.db
 *.sqlite3

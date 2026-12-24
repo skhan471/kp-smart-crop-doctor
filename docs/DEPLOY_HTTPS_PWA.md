@@ -69,8 +69,62 @@ Cloud Run automatically provisions a managed TLS (`https://*.run.app`) endpoint 
 
 ---
 
-## 4. Important Ephemeral Storage & Persistence Limitation
+## 4. No-Credit-Card Option: Azure for Students (`$100` Credit) — Azure Container Apps
 
-> **Ephemeral SQLite Warning:** Cloud Run container filesystems are **ephemeral and per-instance**. Any records saved to `FARM_JOURNAL_DB_PATH` (`/app/data/farm_journal.db`) inside a Cloud Run container will **reset across cold starts, scale-to-zero events, or new revisions**.
+If you prefer not to attach a billing card for GCP, Microsoft Azure for Students (`$100` annual credit, no credit card required with an `.edu.pk` university email) deploys the same `Dockerfile` with built-in HTTPS:
+
+```bash
+# 1. Authenticate & register providers
+az login
+az provider register --namespace Microsoft.App --wait
+az provider register --namespace Microsoft.ContainerRegistry --wait
+
+# 2. Resource group & Azure Container Registry (Basic tier)
+az group create --name rg-kp-crop-doctor --location centralindia
+az acr create --resource-group rg-kp-crop-doctor --name kpcropdocacr --sku Basic --admin-enabled true
+
+# 3. Build Docker image remotely in Azure (no local Docker daemon needed)
+az acr build --registry kpcropdocacr --image kp-smart-crop-doctor-pwa:latest .
+
+# 4. Create Container Apps environment & deploy HTTPS PWA (scale-to-zero, 2 vCPU / 4 GiB)
+az containerapp env create \
+  --name env-kp-crop-doctor \
+  --resource-group rg-kp-crop-doctor \
+  --location centralindia
+
+az containerapp create \
+  --name kp-smart-crop-doctor-pwa \
+  --resource-group rg-kp-crop-doctor \
+  --environment env-kp-crop-doctor \
+  --image kpcropdocacr.azurecr.io/kp-smart-crop-doctor-pwa:latest \
+  --registry-server kpcropdocacr.azurecr.io \
+  --ingress external \
+  --target-port 8000 \
+  --cpu 2.0 \
+  --memory 4.0Gi \
+  --min-replicas 0 \
+  --max-replicas 3 \
+  --env-vars PORT=8000 ALLOW_MODEL_DOWNLOAD=0 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 FARM_JOURNAL_DB_PATH=/app/data/farm_journal.db
+```
+
+---
+
+## 5. Immediate Local-to-Phone HTTPS Demo (Cloudflare Quick Tunnel)
+
+For immediate live phone testing from your workstation with zero cloud provisioning:
+
+```bash
+# Terminal 1: Start local FastAPI PWA backend
+uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+
+# Terminal 2: Expose temporary HTTPS URL for mobile browser + Service Worker testing
+cloudflared tunnel --url http://localhost:8000
+```
+
+---
+
+## 6. Important Ephemeral Storage & Persistence Limitation
+
+> **Ephemeral SQLite Warning:** Both **Google Cloud Run** and **Azure Container Apps** container filesystems are **ephemeral and per-instance**. Any records saved to `FARM_JOURNAL_DB_PATH` (`/app/data/farm_journal.db`) inside a serverless container will **reset across cold starts, scale-to-zero events, or new revisions**.
 >
-> For persistent multi-farmer field journals in production, mount a persistent Cloud Storage FUSE / Filestore volume to `/app/data` (single writer) or migrate `src/db/` to managed PostgreSQL / Cloud SQL.
+> For persistent multi-farmer field journals in production, mount a persistent Cloud Storage FUSE / Azure Files volume to `/app/data` (single writer) or migrate `src/db/` to managed PostgreSQL.
