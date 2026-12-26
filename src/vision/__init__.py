@@ -21,7 +21,24 @@ from src.vision.preprocessing import (
     get_v2_preprocessing_metadata,
     resolve_preprocessing_spec,
 )
-from src.vision.train import run_training_experiment, evaluate_model
+
+_LAZY_TRAINING_EXPORTS = {"run_training_experiment", "evaluate_model"}
+
+
+def __getattr__(name: str):
+    """Lazily expose training/eval helpers so inference/RAG containers do not require `evaluation/`."""
+    if name in _LAZY_TRAINING_EXPORTS:
+        from src.vision import train as _train_mod
+
+        value = getattr(_train_mod, name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__():
+    return sorted(set(globals()) | set(__all__))
+
 
 __all__ = [
     "create_model",
