@@ -19,6 +19,7 @@ from app import extract_crop_name, get_cached_vision_model, get_cached_advisory_
 from src.app.demo_samples import DEMO_SAMPLES, get_demo_sample_keys, load_demo_image
 from src.app.ui_components import format_class_name
 from src.explainability.gradcam import predict_and_explain, generate_overlay
+from src.vision.preprocessing import resolve_preprocessing_spec
 
 
 # =============================================================================
@@ -90,17 +91,19 @@ def test_end_to_end_dashboard_workflow():
     model, class_names = get_cached_vision_model()
     generator = get_cached_advisory_generator()
 
-    # 3. Run prediction & Grad-CAM
+    # 3. Run prediction & Grad-CAM (resolution driven by promoted v2 metadata)
+    _, expected_crop_size = resolve_preprocessing_spec(model)
+    assert expected_crop_size == (320, 320)
     res = predict_and_explain(model, img, class_names=class_names, alpha=0.45)
     assert res["predicted_class"] == "Potato___Late_blight"
     assert res["confidence"] > 0.90
     assert len(res["top2_predictions"]) == 2
-    assert res["gradcam_overlay"].shape == (224, 224, 3)
-    assert res["gradcam_heatmap"].shape == (224, 224, 3)
+    assert res["gradcam_overlay"].shape == (*expected_crop_size, 3)
+    assert res["gradcam_heatmap"].shape == (*expected_crop_size, 3)
 
     # 4. Generate dynamic re-blending
     overlay_custom, _ = generate_overlay(np.array(res["original_image"]), res["raw_cam"], alpha=0.75)
-    assert overlay_custom.shape == (224, 224, 3)
+    assert overlay_custom.shape == (*expected_crop_size, 3)
 
     # 5. Generate English Advisory
     crop = extract_crop_name(res["predicted_class"])

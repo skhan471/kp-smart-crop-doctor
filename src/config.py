@@ -33,6 +33,8 @@ RANDOM_SEED = int(os.getenv("RANDOM_SEED", 42))
 
 # Computer Vision Configuration
 DEFAULT_IMAGE_SIZE = (224, 224)
+DEFAULT_V2_SHORTEST_SIDE = 320
+DEFAULT_V2_IMAGE_SIZE = (320, 320)
 BATCH_SIZE = int(os.getenv("BATCH_SIZE", 32))
 LEARNING_RATE = float(os.getenv("LEARNING_RATE", 1e-4))
 NUM_EPOCHS = int(os.getenv("NUM_EPOCHS", 15))

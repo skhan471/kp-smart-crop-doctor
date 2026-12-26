@@ -43,4 +43,5 @@ runs/
 wandb/
 models/checkpoints/
 models/candidates/
+models/archive/
 !models/.gitkeep

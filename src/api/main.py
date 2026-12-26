@@ -31,7 +31,7 @@ from pydantic import ValidationError
 from src import config
 from src.utils import get_logger
 from src.security.upload_guard import MAX_UPLOAD_BYTES, UploadValidationError, validate_and_sanitize_upload
-from src.vision.preprocessing import get_eval_transforms
+from src.vision.preprocessing import get_transforms_for_model
 from src.vision.quality_gate import assess_image_quality
 from src.vision.ood_detector import (
     UNCERTAIN_OOD_LABEL_EN,
@@ -454,6 +454,7 @@ async def diagnose_leaf_image(
         )
 
     # 2. Vision Inference & OOD Abstention Check
+    eval_tf = get_transforms_for_model(services.model)
     if include_gradcam:
         pred_res = predict_and_explain(
             model=services.model,
@@ -461,14 +462,14 @@ async def diagnose_leaf_image(
             class_names=services.class_names,
             alpha=config.HEATMAP_ALPHA,
         )
-        tensor = get_eval_transforms()(sanitized_img).unsqueeze(0)
+        tensor = eval_tf(sanitized_img).unsqueeze(0)
         emb_np, logits_np = extract_penultimate_and_logits(services.model, tensor)
         ood_res = services.ood_detector.score_tensors(
             logits=logits_np[0],
             embedding=(emb_np[0] if emb_np is not None else None),
         )
     else:
-        tensor = get_eval_transforms()(sanitized_img).unsqueeze(0)
+        tensor = eval_tf(sanitized_img).unsqueeze(0)
         emb_np, logits_np = extract_penultimate_and_logits(services.model, tensor)
         logits = logits_np[0]
         lg_s = logits - np.max(logits)
@@ -660,7 +661,7 @@ async def diagnose_leaf_image(
             "questions": diff.questions_ur if req_lang == "ur" else diff.questions_en,
         }
 
-    alerts = evaluate_asymmetric_safety_alerts(pred_res)
+    alerts = evaluate_asymmetric_safety_alerts(pred_res, selected_crop=norm_selected_crop)
     alerts_payload = [
         {
             "rule_id": a.rule_id,

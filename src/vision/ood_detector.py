@@ -22,17 +22,23 @@ from torch.utils.data import DataLoader, Dataset
 
 from src import config
 from src.utils import get_logger
-from src.vision.preprocessing import get_eval_transforms, coerce_rgb_pil
+from src.vision.preprocessing import (
+    coerce_rgb_pil,
+    get_eval_transforms,
+    get_transforms_for_model,
+)
 
 logger = get_logger(__name__)
 
 DEFAULT_CENTROIDS_PATH: Path = config.MODELS_DIR / "best_crop_model_centroids.npz"
 
-# Empirically informed thresholds anchored against data/splits/val.csv (N=1,377)
-# and synthetic non-leaf stress tests (noise, solid color, stripes, checkerboard):
-#   val.csv 99th pct centroid_cos_dist = 0.428 vs synthetic OOD = 0.790 - 0.942
-#   val.csv 99th pct energy (-logsumexp) = -3.90 vs synthetic OOD = -3.13 - -3.92
-# Thresholds are heuristic safeguards prior to KP real-field OOD validation.
+# Empirically anchored thresholds across validation & field stress tests:
+#   - v1 Lab (data/splits/val.csv, N=1,377, 224px): 99th pct cos_dist = 0.428, energy = -3.90
+#   - v2 Field (v2_combined_val, 320px aspect-preserving): 95th/99th pct cos_dist = 0.329/0.522,
+#     95th/99th pct energy = -7.76/-5.54.
+# Keeping max_centroid_distance = 0.52 aligns with v2 val p99 (0.522) and protects real field
+# leaves (e.g. PlantDoc Potato Late Blight), while upstream quality_gate + mandatory selected_crop
+# crop-gating handle blurry synthetic textures and unsupported broad-leaf crops.
 DEFAULT_MIN_CONFIDENCE: float = 0.60
 DEFAULT_HARD_MIN_CONFIDENCE: float = 0.45
 DEFAULT_MAX_ENERGY: float = -4.20
@@ -114,10 +120,15 @@ def extract_penultimate_and_logits(
 class _SplitImageDataset(Dataset):
     """Minimal read-only dataset wrapper over split CSVs for deterministic centroid fitting."""
 
-    def __init__(self, csv_path: Path, class_to_idx: Dict[str, int]):
+    def __init__(
+        self,
+        csv_path: Path,
+        class_to_idx: Dict[str, int],
+        preprocessing_meta: Optional[Dict[str, Any]] = None,
+    ):
         self.df = pd.read_csv(csv_path)
         self.class_to_idx = class_to_idx
-        self.transform = get_eval_transforms()
+        self.transform = get_eval_transforms(preprocessing_meta=preprocessing_meta)
 
     def __len__(self) -> int:
         return len(self.df)
@@ -136,13 +147,15 @@ def compute_and_save_class_centroids(
     val_csv: Optional[Path] = None,
     output_path: Path = DEFAULT_CENTROIDS_PATH,
     batch_size: int = 64,
+    preprocessing_meta: Optional[Dict[str, Any]] = None,
 ) -> Path:
     """Compute normalized penultimate class centroids from train.csv without changing model weights."""
     idx_to_class = {int(v): k for k, v in class_to_idx.items()}
     ordered_classes = [idx_to_class[i] for i in range(len(idx_to_class))]
+    effective_meta = preprocessing_meta if preprocessing_meta is not None else getattr(model, "preprocessing_meta", None)
 
     train_loader = DataLoader(
-        _SplitImageDataset(train_csv, class_to_idx),
+        _SplitImageDataset(train_csv, class_to_idx, preprocessing_meta=effective_meta),
         batch_size=batch_size,
         shuffle=False,
         num_workers=0,
@@ -175,7 +188,7 @@ def compute_and_save_class_centroids(
     val_metrics: Dict[str, float] = {}
     if val_csv is not None and val_csv.exists():
         val_loader = DataLoader(
-            _SplitImageDataset(val_csv, class_to_idx),
+            _SplitImageDataset(val_csv, class_to_idx, preprocessing_meta=effective_meta),
             batch_size=batch_size,
             shuffle=False,
             num_workers=0,
@@ -379,6 +392,6 @@ class OODDetector:
     ) -> OODAssessment:
         """Preprocess image identically to vision inference and evaluate OOD/uncertainty state."""
         rgb = coerce_rgb_pil(image)
-        tensor = get_eval_transforms()(rgb).unsqueeze(0)
+        tensor = get_transforms_for_model(model)(rgb).unsqueeze(0)
         emb_np, logits_np = extract_penultimate_and_logits(model, tensor)
         return self.score_tensors(logits=logits_np[0], embedding=(emb_np[0] if emb_np is not None else None))

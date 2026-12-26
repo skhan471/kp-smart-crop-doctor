@@ -1,10 +1,13 @@
 {
   "checkpoint_file": "best_crop_model.pt",
-  "checkpoint_sha256": "767168af74424835c1f78eed1c3dea570fced86a04cfe7e9176099598b880358",
+  "checkpoint_sha256": "cb8a1ae4da94034e3da9340c80600e93190b33ce9fd3a80fddb03fd2faae74db",
+  "model_version": "v2_field_320",
+  "pipeline_version": "field_v2",
+  "input_size": 320,
   "backbone_name": "mobilenet_v3_large",
-  "epoch": 4,
-  "val_macro_f1": 0.9773036263610887,
-  "val_accuracy": 0.9818313953488372,
+  "epoch": 6,
+  "val_macro_f1": 0.9818834765365584,
+  "val_accuracy": 0.9837,
   "num_classes": 11,
   "classes": [
     "Apple___Apple_scab",
@@ -46,14 +49,12 @@
     "10": "Potato___healthy"
   },
   "preprocessing": {
-    "resize_size": [
-      256,
-      256
-    ],
+    "resize_shortest_side": 320,
     "crop_size": [
-      224,
-      224
+      320,
+      320
     ],
+    "aspect_preserving": true,
     "exif_transpose": true,
     "color_mode": "RGB",
     "interpolation": "bilinear",
@@ -66,6 +67,15 @@
       0.229,
       0.224,
       0.225
-    ]
-  }
+    ],
+    "description": "aspect_preserving_resize_320_center_crop_320"
+  },
+  "archived_v1": {
+    "checkpoint_file": "archive/best_crop_model_v1_224.pt",
+    "checkpoint_sha256": "767168af74424835c1f78eed1c3dea570fced86a04cfe7e9176099598b880358",
+    "centroids_file": "archive/best_crop_model_v1_centroids.npz",
+    "metadata_file": "archive/best_crop_model_v1_metadata.json"
+  },
+  "audit_report": "docs/PHASE5C_V2_PROMOTION_AUDIT.md",
+  "interim_status_note": "Promoted as an interim field-robust upgrade over v1 (PlantDoc external test Top-1 0.6620 vs 0.3944, Macro-F1 0.6237 vs 0.3762, OOD false rejection 0.0986 vs 0.4366), while pending real KP smartphone field validation for >= 0.80 KP field Macro-F1."
 }

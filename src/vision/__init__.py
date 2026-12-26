@@ -14,8 +14,11 @@ from src.vision.preprocessing import (
     coerce_rgb_pil,
     crop_and_resize_pil,
     get_eval_transforms,
+    get_transforms_for_model,
     preprocess_leaf_image,
     get_preprocessing_metadata,
+    get_v2_preprocessing_metadata,
+    resolve_preprocessing_spec,
 )
 from src.vision.train import run_training_experiment, evaluate_model
 
@@ -33,8 +36,11 @@ __all__ = [
     "coerce_rgb_pil",
     "crop_and_resize_pil",
     "get_eval_transforms",
+    "get_transforms_for_model",
     "preprocess_leaf_image",
     "get_preprocessing_metadata",
+    "get_v2_preprocessing_metadata",
+    "resolve_preprocessing_spec",
     "run_training_experiment",
     "evaluate_model",
 ]

@@ -24,7 +24,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src import config
 from src.security.upload_guard import validate_and_sanitize_upload, UploadValidationError
 from src.vision.model import load_vision_checkpoint
-from src.vision.preprocessing import get_eval_transforms
+from src.vision.preprocessing import get_transforms_for_model
 from src.vision.quality_gate import assess_image_quality
 from src.vision.ood_detector import OODDetector, extract_penultimate_and_logits
 from src.vision.safety_rules import (
@@ -263,7 +263,7 @@ def run_field_probe(
     model.eval()
     if ood_detector is None:
         ood_detector = OODDetector()
-    transform = get_eval_transforms()
+    transform = get_transforms_for_model(model)
 
     rows: List[Dict[str, Any]] = []
     for img_path in image_paths:

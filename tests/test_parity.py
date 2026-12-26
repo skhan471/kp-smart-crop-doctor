@@ -1,5 +1,6 @@
 """Regression tests for Fix #1 (Phase 0): Preprocessing, label parity, and runtime alignment."""
 
+import hashlib
 import json
 from pathlib import Path
 import numpy as np
@@ -9,7 +10,14 @@ from PIL import Image
 
 from src import config
 from src.vision.dataset import get_transforms
-from src.vision.preprocessing import preprocess_leaf_image, coerce_rgb_pil, get_eval_transforms
+from src.vision.preprocessing import (
+    preprocess_leaf_image,
+    coerce_rgb_pil,
+    get_eval_transforms,
+    get_transforms_for_model,
+    get_v2_preprocessing_metadata,
+    resolve_preprocessing_spec,
+)
 from src.vision.model import (
     load_vision_checkpoint,
     resolve_and_validate_class_mapping,
@@ -122,3 +130,54 @@ def test_generator_runtime_and_docs_alignment():
     env_example_text = (config.PROJECT_ROOT / ".env.example").read_text(encoding="utf-8")
     assert "NUM_CLASSES=11" in env_example_text
     assert "LLM_PROVIDER=local_extractive" in env_example_text
+
+
+def test_v2_320_aspect_preserving_preprocessing_parity(tmp_path):
+    """Verify 320x320 aspect-preserving metadata-driven preprocessing matches Dataset eval & inference."""
+    x = np.linspace(0, 255, 300 * 480, dtype=np.uint8).reshape(300, 480)
+    rgb = np.stack([x, np.flipud(x), np.fliplr(x)], axis=-1)
+    img_path = tmp_path / "wide_phone_leaf.png"
+    Image.fromarray(rgb).save(img_path)
+
+    v2_meta = get_v2_preprocessing_metadata()
+    dummy_v2 = create_model("mobilenet_v3_large", num_classes=11, pretrained=False)
+    dummy_v2.preprocessing_meta = v2_meta
+
+    assert resolve_preprocessing_spec(dummy_v2) == (320, (320, 320))
+
+    pil_input = coerce_rgb_pil(img_path)
+    eval_tf = get_transforms("val", preprocessing_meta=v2_meta)
+    model_tf = get_transforms_for_model(dummy_v2)
+
+    t_eval = eval_tf(pil_input).unsqueeze(0)
+    t_model = model_tf(pil_input).unsqueeze(0)
+    t_gradcam, pil_crop_a = preprocess_image_for_model(img_path, model=dummy_v2)
+    t_leaf, pil_crop_b = preprocess_leaf_image(pil_input, model=dummy_v2)
+
+    assert t_eval.shape == (1, 3, 320, 320)
+    assert pil_crop_a.size == (320, 320)
+    assert pil_crop_b.size == (320, 320)
+    assert torch.allclose(t_eval, t_model, atol=1e-6)
+    assert torch.allclose(t_eval, t_gradcam, atol=1e-6)
+    assert torch.allclose(t_eval, t_leaf, atol=1e-6)
+
+
+def test_promoted_v2_metadata_and_archived_v1_compatibility():
+    """Verify active promoted v2 checkpoint SHA/metadata parity and archived v1 224x224 compatibility."""
+    ckpt_path = config.MODELS_DIR / "best_crop_model.pt"
+    meta_path = config.MODELS_DIR / "best_crop_model_metadata.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    actual_sha = hashlib.sha256(ckpt_path.read_bytes()).hexdigest()
+
+    assert actual_sha == meta["checkpoint_sha256"]
+    assert meta["model_version"] == "v2_field_320"
+    assert meta["input_size"] == 320
+
+    model_v2, _, _, ckpt = load_vision_checkpoint(ckpt_path)
+    assert ckpt.get("pipeline_version") == "field_v2"
+    assert resolve_preprocessing_spec(model_v2) == (320, (320, 320))
+
+    arch_v1 = config.MODELS_DIR / "archive" / "best_crop_model_v1_224.pt"
+    if arch_v1.exists():
+        model_v1, _, _, _ = load_vision_checkpoint(arch_v1)
+        assert resolve_preprocessing_spec(model_v1) == ((256, 256), (224, 224))

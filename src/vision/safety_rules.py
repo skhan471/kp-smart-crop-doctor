@@ -199,6 +199,7 @@ def evaluate_asymmetric_safety_alerts(
     late_blight_min_prob: float = LATE_BLIGHT_ALERT_MIN_PROB,
     healthy_conf_threshold: float = BORDERLINE_HEALTHY_CONF_THRESHOLD,
     healthy_runnerup_threshold: float = BORDERLINE_HEALTHY_RUNNERUP_THRESHOLD,
+    selected_crop: Optional[str] = None,
 ) -> List[AsymmetricSafetyAlert]:
     """Evaluate high-consequence agronomic monitoring and false-negative mitigation rules."""
     alerts: List[AsymmetricSafetyAlert] = []
@@ -211,9 +212,16 @@ def evaluate_asymmetric_safety_alerts(
 
     # Extract Potato Late Blight probability
     late_blight_prob = prob_map.get("Potato___Late_blight", 0.0)
+    norm_selected_crop: Optional[str] = None
+    if selected_crop is not None:
+        from src.vision.crop_triage import normalize_selected_crop
+
+        norm_selected_crop = normalize_selected_crop(selected_crop)
+    late_blight_crop_allowed = norm_selected_crop is None or norm_selected_crop == "Potato"
 
     # Asymmetric Rule 1: High-consequence Potato Late Blight epidemic escalation
-    if (
+    # Fires ONLY when selected_crop confirms Potato or crop is omitted/un-gated.
+    if late_blight_crop_allowed and (
         pred_class == "Potato___Late_blight"
         or late_blight_prob >= late_blight_min_prob
     ):

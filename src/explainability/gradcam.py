@@ -279,18 +279,30 @@ def load_label_encoder(label_encoder_path: Optional[Path] = None) -> List[str]:
 
 def preprocess_image_for_model(
     image: Union[Image.Image, np.ndarray, Path, str],
-    target_size: Tuple[int, int] = config.DEFAULT_IMAGE_SIZE,
+    target_size: Optional[Tuple[int, int]] = None,
+    resize_size: Optional[Union[int, Tuple[int, int]]] = None,
+    model: Optional[nn.Module] = None,
+    preprocessing_meta: Optional[Dict[str, Any]] = None,
 ) -> Tuple[torch.Tensor, Image.Image]:
-    """Preprocess image via shared canonical pipeline (Resize 256 -> CenterCrop 224 -> ImageNet norm).
+    """Preprocess image via shared metadata-driven pipeline matching model evaluation parity.
 
     Args:
         image: File path, PIL Image, or numpy array.
-        target_size: Target (height, width) (default: (224, 224)).
+        target_size: Optional target (height, width) override.
+        resize_size: Optional resize arg override (int shortest side or (H, W) tuple).
+        model: Optional vision model carrying `preprocessing_meta`.
+        preprocessing_meta: Optional explicit preprocessing metadata dict.
 
     Returns:
         Tuple of (preprocessed 4D tensor (1, 3, H, W), cropped RGB PIL Image).
     """
-    return preprocess_leaf_image(image, target_size=target_size)
+    return preprocess_leaf_image(
+        image,
+        target_size=target_size,
+        resize_size=resize_size,
+        model=model,
+        preprocessing_meta=preprocessing_meta,
+    )
 
 
 def predict_and_explain(
@@ -324,10 +336,10 @@ def predict_and_explain(
         - 'confidence': Softmax confidence score of top-1 class (float in [0, 1]).
         - 'top2_predictions': List of top-2 predictions with class_name, confidence, class_idx.
         - 'all_predictions': List of all class predictions sorted by confidence.
-        - 'original_image': Resized RGB PIL Image (224x224).
-        - 'gradcam_heatmap': RGB numpy array uint8 (224x224, 3) of the heatmap.
-        - 'gradcam_overlay': RGB numpy array uint8 (224x224, 3) of the blended image.
-        - 'raw_cam': 2D float numpy array (224x224) with values in [0.0, 1.0].
+        - 'original_image': Cropped RGB PIL Image (model crop_size, e.g. 320x320 for v2 or 224x224 for v1).
+        - 'gradcam_heatmap': RGB numpy array uint8 (H, W, 3) of the heatmap.
+        - 'gradcam_overlay': RGB numpy array uint8 (H, W, 3) of the blended image.
+        - 'raw_cam': 2D float numpy array (H, W) with values in [0.0, 1.0].
         - 'target_class_idx': Class index explained by Grad-CAM.
         - 'target_class_name': Name of class explained by Grad-CAM.
     """
@@ -335,7 +347,7 @@ def predict_and_explain(
     if class_names is None:
         class_names = getattr(model, "class_names", None) or load_label_encoder()
 
-    input_tensor, pil_img = preprocess_image_for_model(image)
+    input_tensor, pil_img = preprocess_image_for_model(image, model=model)
     orig_np = np.array(pil_img)
 
     gradcam = GradCAM(model, target_layer=target_layer, device=dev)
@@ -467,7 +479,7 @@ def model_randomization_sanity_check(
     from src.vision.model import create_model
 
     target_layer_str = target_layer or config.GRADCAM_TARGET_LAYER
-    input_tensor, pil_img = preprocess_image_for_model(image)
+    input_tensor, pil_img = preprocess_image_for_model(image, model=trained_model)
 
     # 1. Trained model Grad-CAM
     gradcam_trained = GradCAM(trained_model, target_layer=target_layer_str)

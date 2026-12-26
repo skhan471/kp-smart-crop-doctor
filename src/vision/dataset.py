@@ -22,12 +22,17 @@ from src.vision.preprocessing import (
 logger = get_logger(__name__)
 
 
-def get_transforms(split: str = "train", img_size: Tuple[int, int] = (224, 224)) -> transforms.Compose:
+def get_transforms(
+    split: str = "train",
+    img_size: Tuple[int, int] = (224, 224),
+    preprocessing_meta: Optional[Dict[str, Any]] = None,
+) -> transforms.Compose:
     """Return reproducible torchvision transforms for train or val/test/infer splits.
 
     Args:
         split: 'train', 'val', 'test', or 'infer'.
         img_size: Target image dimensions (width, height), default (224, 224).
+        preprocessing_meta: Optional checkpoint preprocessing metadata dict.
 
     Returns:
         torchvision.transforms.Compose pipeline.
@@ -47,8 +52,9 @@ def get_transforms(split: str = "train", img_size: Tuple[int, int] = (224, 224))
             transforms.ToTensor(),
             normalize,
         ])
-    else:
-        return get_eval_transforms(img_size=img_size, resize_size=PREPROCESS_RESIZE_SIZE)
+    if preprocessing_meta is not None:
+        return get_eval_transforms(preprocessing_meta=preprocessing_meta)
+    return get_eval_transforms(img_size=img_size, resize_size=PREPROCESS_RESIZE_SIZE)
 
 
 def load_or_create_label_encoder(manifest_csv: Path, output_json: Optional[Path] = None) -> Dict[str, int]:

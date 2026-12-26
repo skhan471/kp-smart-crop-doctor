@@ -1,6 +1,8 @@
 """Integration tests for FastAPI backend (src/api/) and Mobile Farmer PWA (web/)."""
 
 import base64
+import hashlib
+import json
 from io import BytesIO
 from pathlib import Path
 import sys
@@ -67,7 +69,14 @@ def test_health_endpoint(api_client: TestClient):
     data = resp.json()
     assert data["status"] == "ok"
     assert data["models_loaded"] is True
-    assert data["model_sha256"] == "767168af74424835c1f78eed1c3dea570fced86a04cfe7e9176099598b880358"
+    expected_sha = hashlib.sha256(
+        (config.MODELS_DIR / "best_crop_model.pt").read_bytes()
+    ).hexdigest()
+    meta_data = json.loads(
+        (config.MODELS_DIR / "best_crop_model_metadata.json").read_text(encoding="utf-8")
+    )
+    assert data["model_sha256"] == expected_sha
+    assert data["model_sha256"] == meta_data["checkpoint_sha256"]
     assert data["active_embedder"] == config.EMBEDDING_MODEL_NAME
     assert data["chunk_count"] > 0
     assert data["bm25_chunk_count"] == data["chunk_count"]

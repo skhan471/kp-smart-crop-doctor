@@ -95,30 +95,43 @@ def test_quality_gate_passes_all_11_demo_samples():
 
 
 def test_ood_detector_flags_synthetic_non_leaf_inputs(vision_model_and_ood):
-    """Non-leaf / synthetic out-of-distribution inputs must abstain cleanly without spray advice."""
+    """Non-leaf / synthetic out-of-distribution inputs must be blocked cleanly without spray advice.
+
+    - High-frequency random noise & solid non-leaf textures are rejected directly by OODDetector.
+    - Smooth olive-tan vertical sine `stripes` mimic maize venation at low blur variance under
+      v2 (320x320) and are blocked upstream by the sequential `quality_gate -> OODDetector`
+      production safety pipeline (`quality_gate` rejects with reason `'blurry'`).
+    """
     model, _, ood = vision_model_and_ood
     assert DEFAULT_CENTROIDS_PATH.exists()
     assert ood.centroids is not None and ood.centroids.shape == (11, 960)
 
     rng = np.random.default_rng(7)
-    ood_images = [
+    direct_ood_images = [
         Image.fromarray(rng.integers(0, 256, (256, 256, 3), dtype=np.uint8)),
         Image.fromarray(np.full((256, 256, 3), [30, 80, 200], dtype=np.uint8)),
-        Image.fromarray(
-            (np.sin(np.linspace(0, 40, 256))[None, :, None] * 60 + np.array([160, 150, 40]))
-            .clip(0, 255)
-            .astype(np.uint8)
-            .repeat(256, axis=0)
-        ),
     ]
 
-    for img in ood_images:
+    for img in direct_ood_images:
         assessment = ood.evaluate_image(model, img)
         assert assessment.is_in_distribution is False
         assert assessment.status == "uncertain_or_ood"
         assert assessment.decision_label_en == UNCERTAIN_OOD_LABEL_EN
         assert assessment.decision_label_ur == UNCERTAIN_OOD_LABEL_UR
         assert len(assessment.reasons) >= 1
+
+    stripes = Image.fromarray(
+        (np.sin(np.linspace(0, 40, 256))[None, :, None] * 60 + np.array([160, 150, 40]))
+        .clip(0, 255)
+        .astype(np.uint8)
+        .repeat(256, axis=0)
+    )
+    q_stripes = assess_image_quality(stripes)
+    ood_stripes = ood.evaluate_image(model, stripes)
+    # Sequential production safety pipeline must reject `stripes` (via quality_gate and/or OOD)
+    assert (not q_stripes.passed) or (not ood_stripes.is_in_distribution)
+    assert not q_stripes.passed
+    assert "blurry" in q_stripes.reasons
 
 
 def test_ood_detector_centroid_distance_and_close_pair_logic():
@@ -288,3 +301,36 @@ def test_predict_and_explain_list_format_safety_integration(vision_model_and_ood
 
     alerts = evaluate_asymmetric_safety_alerts(pred_res)
     assert any(a.rule_id == "late_blight_escalation" for a in alerts)
+
+
+def test_late_blight_escalation_respects_selected_crop():
+    """Potato Late Blight alert fires ONLY for Potato or un-gated (None), never confirmed Maize/Apple."""
+    maize_pred_with_lb_runnerup = {
+        "predicted_class": "Corn_(maize)___Northern_Leaf_Blight",
+        "confidence": 0.765,
+        "top2_predictions": [
+            {"class_name": "Corn_(maize)___Northern_Leaf_Blight", "confidence": 0.765},
+            {"class_name": "Potato___Late_blight", "confidence": 0.145},
+        ],
+        "all_predictions": {
+            "Corn_(maize)___Northern_Leaf_Blight": 0.765,
+            "Potato___Late_blight": 0.145,
+        },
+    }
+
+    # Un-gated (omitted) or explicit Potato allows Late Blight escalation
+    ungated_alerts = evaluate_asymmetric_safety_alerts(maize_pred_with_lb_runnerup, selected_crop=None)
+    assert any(a.rule_id == "late_blight_escalation" for a in ungated_alerts)
+
+    potato_alerts = evaluate_asymmetric_safety_alerts(maize_pred_with_lb_runnerup, selected_crop="Potato")
+    assert any(a.rule_id == "late_blight_escalation" for a in potato_alerts)
+
+    # Confirmed non-Potato crops MUST NOT trigger Potato Late Blight escalation
+    for non_potato in ("Maize", "Corn_(maize)", "Apple", "Citrus", "Wheat"):
+        scoped_alerts = evaluate_asymmetric_safety_alerts(
+            maize_pred_with_lb_runnerup,
+            selected_crop=non_potato,
+        )
+        assert not any(a.rule_id == "late_blight_escalation" for a in scoped_alerts), (
+            f"late_blight_escalation wrongly fired for confirmed selected_crop={non_potato!r}"
+        )

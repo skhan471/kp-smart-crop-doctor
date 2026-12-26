@@ -17,7 +17,10 @@ from torchvision.models import (
 
 from src import config
 from src.utils import get_logger
-from src.vision.preprocessing import get_preprocessing_metadata
+from src.vision.preprocessing import (
+    get_preprocessing_metadata,
+    resolve_preprocessing_spec,
+)
 
 logger = get_logger(__name__)
 
@@ -197,10 +200,11 @@ def load_vision_checkpoint(
         companion_metadata_path=companion_path,
     )
 
+    companion_meta: Optional[Dict[str, Any]] = None
     if companion_path.exists():
         with open(companion_path, "r", encoding="utf-8") as f:
-            comp = json.load(f)
-        expected_hash = comp.get("checkpoint_sha256")
+            companion_meta = json.load(f)
+        expected_hash = companion_meta.get("checkpoint_sha256")
         if expected_hash:
             actual_hash = _compute_sha256(ckpt_path)
             if actual_hash != expected_hash:
@@ -221,9 +225,23 @@ def load_vision_checkpoint(
             f"Model classifier head out_features ({last_linear.out_features}) != num_classes ({num_classes})."
         )
 
+    raw_pre = checkpoint.get("preprocessing") or (
+        companion_meta.get("preprocessing") if companion_meta else None
+    )
+    if raw_pre:
+        norm_resize, norm_crop = resolve_preprocessing_spec(raw_pre)
+        merged_pre = get_preprocessing_metadata(
+            resize_size=norm_resize,
+            crop_size=norm_crop,
+            aspect_preserving=bool(raw_pre.get("aspect_preserving", False)),
+        )
+        merged_pre.update(raw_pre)
+        model.preprocessing_meta = merged_pre
+    else:
+        model.preprocessing_meta = get_preprocessing_metadata()
+
     model.class_to_idx = class_to_idx
     model.class_names = class_names
-    model.preprocessing_meta = checkpoint.get("preprocessing") or get_preprocessing_metadata()
     model.to(dev)
     model.eval()
 

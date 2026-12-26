@@ -149,3 +149,17 @@ def test_model_randomization_sanity_check(dummy_model, synthetic_image):
     assert isinstance(result["passed"], (bool, np.bool_))
     assert "pearson_correlation" in result["similarity"]
     assert "spearman_rank_correlation" in result["similarity"]
+
+
+def test_predict_and_explain_metadata_driven_320_v2(dummy_model, synthetic_image):
+    """Models decorated with v2 320x320 preprocessing_meta produce (320, 320) Grad-CAM outputs."""
+    from src.vision.preprocessing import get_v2_preprocessing_metadata
+
+    dummy_model.preprocessing_meta = get_v2_preprocessing_metadata()
+    class_names = [f"Class_{i}" for i in range(config.NUM_CLASSES)]
+
+    res = predict_and_explain(dummy_model, synthetic_image, class_names=class_names)
+    assert res["original_image"].size == (320, 320)
+    assert res["gradcam_heatmap"].shape == (320, 320, 3)
+    assert res["gradcam_overlay"].shape == (320, 320, 3)
+    assert res["raw_cam"].shape == (320, 320)

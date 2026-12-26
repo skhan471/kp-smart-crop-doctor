@@ -26,7 +26,7 @@ from src import config
 from src.vision.crop_triage import evaluate_crop_consistency, extract_crop_from_class_label
 from src.vision.model import load_vision_checkpoint
 from src.vision.ood_detector import OODDetector, extract_penultimate_and_logits
-from src.vision.preprocessing import coerce_rgb_pil, get_eval_transforms
+from src.vision.preprocessing import coerce_rgb_pil, get_transforms_for_model
 from src.vision.quality_gate import assess_image_quality
 from src.vision.safety_rules import evaluate_asymmetric_safety_alerts
 
@@ -245,7 +245,7 @@ def run_plantdoc_zero_shot_baseline(
     )
     model.eval()
     ood_detector = OODDetector()
-    transform = get_eval_transforms()
+    transform = get_transforms_for_model(model)
 
     inventory = inspect_plantdoc_split_inventory(
         dataset_root=plantdoc_root,

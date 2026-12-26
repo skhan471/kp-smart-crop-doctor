@@ -517,7 +517,11 @@ def _render_diagnosis_tab(
         return
 
     # Step 3: Render Classification and Top-2 Prediction Metrics
-    render_prediction_card(prediction_result, language=lang_code)
+    render_prediction_card(
+        prediction_result,
+        language=lang_code,
+        selected_crop=norm_selected_crop,
+    )
 
     st.markdown("---")
     st.markdown(

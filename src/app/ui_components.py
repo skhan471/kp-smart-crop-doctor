@@ -242,7 +242,11 @@ def format_class_name(raw_name: str, language: str = "en") -> str:
     return f"{crop}: {disease.title()}"
 
 
-def render_prediction_card(prediction_result: Dict[str, Any], language: str = "en") -> None:
+def render_prediction_card(
+    prediction_result: Dict[str, Any],
+    language: str = "en",
+    selected_crop: Optional[str] = None,
+) -> None:
     """Render prediction metrics, confidence score, and top-2 comparison bars."""
     top1_name = prediction_result["predicted_class"]
     top1_conf = prediction_result["confidence"]
@@ -301,7 +305,10 @@ def render_prediction_card(prediction_result: Dict[str, Any], language: str = "e
         render_differential_diagnosis(diff, language=language)
 
     # Asymmetric safety & epidemic monitoring alerts (Late Blight & borderline Healthy)
-    safety_alerts = evaluate_asymmetric_safety_alerts(prediction_result)
+    safety_alerts = evaluate_asymmetric_safety_alerts(
+        prediction_result,
+        selected_crop=selected_crop,
+    )
     if safety_alerts:
         render_safety_alerts(safety_alerts, language=language)
 
