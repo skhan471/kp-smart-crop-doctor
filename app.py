@@ -15,9 +15,9 @@ from pathlib import Path
 from typing import Optional
 from PIL import Image
 
-# Ensure offline cache loading for fast local startup
-os.environ["HF_HUB_OFFLINE"] = "1"
-os.environ["TRANSFORMERS_OFFLINE"] = "1"
+# Default to offline cache loading locally while allowing explicit cloud env overrides
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
 # Ensure project root is in sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -30,7 +30,7 @@ import torch
 from src import config
 from src.utils import get_logger
 from src.security.upload_guard import validate_and_sanitize_upload, UploadValidationError
-from src.vision.model import load_vision_checkpoint
+from src.vision.model import ensure_vision_checkpoint, load_vision_checkpoint
 from src.vision.quality_gate import assess_image_quality
 from src.vision.ood_detector import OODDetector
 from src.vision.safety_rules import IPM_SAFETY_NOTICE_EN, IPM_SAFETY_NOTICE_UR
@@ -70,8 +70,9 @@ logger = get_logger(__name__)
 def get_cached_vision_model():
     """Load and cache the trained MobileNetV3-Large model with checkpoint class_to_idx parity."""
     logger.info("Initializing cached MobileNetV3-Large model with validated metadata...")
+    ckpt_path = ensure_vision_checkpoint(config.MODELS_DIR / "best_crop_model.pt")
     model, class_names, _, _ = load_vision_checkpoint(
-        checkpoint_path=config.MODELS_DIR / "best_crop_model.pt",
+        checkpoint_path=ckpt_path,
         device=torch.device("cpu"),
     )
     return model, class_names

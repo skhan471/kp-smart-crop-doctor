@@ -14,7 +14,7 @@ from src import config
 from src.utils import get_logger
 from src.db.database import resolve_database_path
 from src.db.repository import FarmJournalRepository
-from src.vision.model import load_vision_checkpoint
+from src.vision.model import ensure_vision_checkpoint, load_vision_checkpoint
 from src.vision.ood_detector import OODDetector
 from src.rag.retriever import AgriculturalRetriever
 from src.rag.translator import AgriculturalTranslator
@@ -68,7 +68,7 @@ class AppServices:
     """Singleton service holder initialized once during FastAPI lifespan."""
 
     def __init__(self, db_path: Optional[Path] = None):
-        ckpt_path = config.MODELS_DIR / "best_crop_model.pt"
+        ckpt_path = ensure_vision_checkpoint(config.MODELS_DIR / "best_crop_model.pt")
         self.model_sha256 = hashlib.sha256(ckpt_path.read_bytes()).hexdigest()
         self.model, self.class_names, _, _ = load_vision_checkpoint(
             checkpoint_path=ckpt_path,

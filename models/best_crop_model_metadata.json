@@ -1,6 +1,7 @@
 {
   "checkpoint_file": "best_crop_model.pt",
   "checkpoint_sha256": "cb8a1ae4da94034e3da9340c80600e93190b33ce9fd3a80fddb03fd2faae74db",
+  "release_asset_url": "https://github.com/skhan471/kp-smart-crop-doctor/releases/download/v2.0-field-320/best_crop_model.pt",
   "model_version": "v2_field_320",
   "pipeline_version": "field_v2",
   "input_size": 320,

@@ -4,6 +4,7 @@ from src.vision.model import (
     create_model,
     count_parameters,
     get_model_size_mb,
+    ensure_vision_checkpoint,
     load_vision_checkpoint,
     resolve_and_validate_class_mapping,
 )
@@ -26,6 +27,7 @@ __all__ = [
     "create_model",
     "count_parameters",
     "get_model_size_mb",
+    "ensure_vision_checkpoint",
     "load_vision_checkpoint",
     "resolve_and_validate_class_mapping",
     "CropDataset",

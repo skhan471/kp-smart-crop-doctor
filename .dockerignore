@@ -22,10 +22,8 @@ evaluation/
 *.db
 *.sqlite3
 
-# Knowledge Base Source PDFs (Baked vector_store & cache are copied explicitly)
-knowledge_base/documents/
-knowledge_base/metadata/
-knowledge_base/raw_sources/
+# Local Vector Store (rebuilt deterministically inside Docker image from tracked KB docs)
+knowledge_base/vector_store/
 
 # Tests & Dev Caches
 tests/
