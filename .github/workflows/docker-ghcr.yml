@@ -1,0 +1,136 @@
+name: Build, Smoke Test, and Push PWA Image to GHCR
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+    paths:
+      - "app.py"
+      - "src/**"
+      - "web/**"
+      - "models/best_crop_model_metadata.json"
+      - "models/best_crop_model_centroids.npz"
+      - "models/label_encoder.json"
+      - "knowledge_base/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/docker-ghcr.yml"
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: skhan471/kp-smart-crop-doctor
+  SMOKE_TAG: smoke-local
+
+jobs:
+  build-smoke-and-push:
+    name: Build, Verify Checkpoint, Smoke Test & Push GHCR
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download & SHA-256 verify best_crop_model.pt release asset
+        run: |
+          set -euo pipefail
+          META_JSON="models/best_crop_model_metadata.json"
+          ASSET_URL=$(python3 -c "import json; print(json.load(open('$META_JSON'))['release_asset_url'])")
+          EXPECTED_SHA=$(python3 -c "import json; print(json.load(open('$META_JSON'))['checkpoint_sha256'])")
+          echo "Downloading release checkpoint from: $ASSET_URL"
+          curl -fsSL --retry 3 --retry-delay 5 -o models/best_crop_model.pt "$ASSET_URL"
+          echo "$EXPECTED_SHA  models/best_crop_model.pt" | sha256sum -c -
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image cleanly for smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          push: false
+          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.SMOKE_TAG }}
+
+      - name: Run live container smoke test on port 8080
+        run: |
+          set -euo pipefail
+          LOCAL_IMG="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.SMOKE_TAG }}"
+          docker run -d --name kp-crop-doctor-smoke \
+            -p 127.0.0.1:8080:8080 \
+            -e PORT=8080 \
+            -e FARM_JOURNAL_DB_PATH=/app/data/farm_journal.db \
+            "$LOCAL_IMG"
+
+          READY=0
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/v1/health > /tmp/health.json 2>/dev/null; then
+              READY=1
+              break
+            fi
+            sleep 2
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "::error::Container failed /v1/health smoke check within 120s"
+            docker logs kp-crop-doctor-smoke || true
+            exit 1
+          fi
+
+          cat /tmp/health.json
+          python3 - <<'PYEOF'
+          import json
+          meta = json.load(open("models/best_crop_model_metadata.json"))
+          health = json.load(open("/tmp/health.json"))
+          assert health["status"] == "ok", health
+          assert health["models_loaded"] is True, health
+          assert health["model_sha256"] == meta["checkpoint_sha256"], (health["model_sha256"], meta["checkpoint_sha256"])
+          assert health["active_embedder"] == "intfloat/multilingual-e5-small", health
+          assert int(health["chunk_count"]) > 0, health
+          assert int(health["bm25_chunk_count"]) == int(health["chunk_count"]), health
+          assert int(health["document_count"]) >= 17, health
+          print("HEALTH CHECK PASSED:", health)
+          PYEOF
+
+          curl -fsS http://127.0.0.1:8080/ -o /tmp/index.html
+          grep -qi "KP Smart Crop Doctor" /tmp/index.html
+
+          curl -fsS http://127.0.0.1:8080/sw.js -o /tmp/sw.js
+          grep -qi "offline" /tmp/sw.js
+          echo "PWA / and /sw.js smoke checks passed."
+
+      - name: Clean up smoke container
+        if: always()
+        run: docker rm -f kp-crop-doctor-smoke || true
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push smoke-verified image tags to GHCR
+        run: |
+          set -euo pipefail
+          IMAGE_LOWER=$(echo "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')
+          SRC_TAG="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ env.SMOKE_TAG }}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+
+          docker tag "$SRC_TAG" "${IMAGE_LOWER}:latest"
+          docker push "${IMAGE_LOWER}:latest"
+
+          docker tag "$SRC_TAG" "${IMAGE_LOWER}:sha-${SHORT_SHA}"
+          docker push "${IMAGE_LOWER}:sha-${SHORT_SHA}"
+
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            docker tag "$SRC_TAG" "${IMAGE_LOWER}:${{ github.ref_name }}"
+            docker push "${IMAGE_LOWER}:${{ github.ref_name }}"
+          fi

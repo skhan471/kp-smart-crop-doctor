@@ -5,8 +5,11 @@ Supports MobileNetV3-Large (primary candidate) and EfficientNet-B0 (benchmark).
 
 import hashlib
 import json
+import os
 from pathlib import Path
+import tempfile
 from typing import Dict, Any, List, Optional, Tuple
+import requests
 import torch
 import torch.nn as nn
 import torchvision.models as models
@@ -107,6 +110,85 @@ def _compute_sha256(file_path: Path) -> str:
     return hasher.hexdigest()
 
 
+def ensure_vision_checkpoint(
+    checkpoint_path: Path = config.MODELS_DIR / "best_crop_model.pt",
+    metadata_path: Optional[Path] = None,
+    download_url: Optional[str] = None,
+    expected_sha256: Optional[str] = None,
+    timeout_seconds: int = 120,
+) -> Path:
+    """Ensure the vision checkpoint exists locally, downloading atomically with SHA-256 verification if missing.
+
+    No network request is ever made when `checkpoint_path` already exists on disk.
+    Downloads only when the file is missing AND a release asset URL is explicitly provided
+    or available via `MODEL_DOWNLOAD_URL` / companion metadata `release_asset_url` alongside
+    a known expected SHA-256 digest.
+    """
+    ckpt_path = Path(checkpoint_path)
+    if ckpt_path.exists():
+        return ckpt_path
+
+    meta_path = (
+        Path(metadata_path)
+        if metadata_path is not None
+        else ckpt_path.with_name(f"{ckpt_path.stem}_metadata.json")
+    )
+    meta: Dict[str, Any] = {}
+    if meta_path.exists():
+        with open(meta_path, "r", encoding="utf-8") as f:
+            meta = json.load(f)
+
+    exp_sha = expected_sha256 or meta.get("checkpoint_sha256")
+    is_default_prod_target = ckpt_path.resolve() == (config.MODELS_DIR / "best_crop_model.pt").resolve()
+    env_url = os.getenv("MODEL_DOWNLOAD_URL") if (meta_path.exists() or is_default_prod_target or metadata_path is not None) else None
+    url = download_url or env_url or meta.get("release_asset_url")
+
+    if not url:
+        raise FileNotFoundError(
+            f"Model checkpoint not found at {ckpt_path} and no MODEL_DOWNLOAD_URL or "
+            f"release_asset_url in {meta_path} is configured."
+        )
+    if not exp_sha:
+        raise ValueError(
+            f"Refusing unverified checkpoint download for {ckpt_path}: expected SHA-256 is missing."
+        )
+
+    ckpt_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: Optional[Path] = None
+    try:
+        logger.info(f"Checkpoint '{ckpt_path.name}' missing locally; downloading from release asset...")
+        hasher = hashlib.sha256()
+        with tempfile.NamedTemporaryFile(
+            dir=str(ckpt_path.parent),
+            prefix=f".{ckpt_path.stem}_",
+            suffix=".tmp",
+            delete=False,
+        ) as tmp_file:
+            tmp_path = Path(tmp_file.name)
+            with requests.get(str(url), stream=True, timeout=timeout_seconds) as resp:
+                resp.raise_for_status()
+                for chunk in resp.iter_content(chunk_size=65536):
+                    if chunk:
+                        tmp_file.write(chunk)
+                        hasher.update(chunk)
+
+        actual_sha = hasher.hexdigest()
+        if actual_sha.lower() != str(exp_sha).strip().lower():
+            tmp_path.unlink(missing_ok=True)
+            raise ValueError(
+                f"Downloaded checkpoint SHA-256 mismatch for {ckpt_path}: "
+                f"expected {exp_sha}, got {actual_sha}."
+            )
+
+        os.replace(str(tmp_path), str(ckpt_path))
+        logger.info(f"Verified and staged checkpoint '{ckpt_path.name}' (sha256={actual_sha[:12]}).")
+        return ckpt_path
+    except Exception:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def resolve_and_validate_class_mapping(
     checkpoint: Dict[str, Any],
     label_encoder_path: Optional[Path] = None,
@@ -187,6 +269,10 @@ def load_vision_checkpoint(
     class_to_idx parity, and companion metadata hashes when available.
     """
     ckpt_path = Path(checkpoint_path)
+    if not ckpt_path.exists():
+        companion_candidate = ckpt_path.with_name(f"{ckpt_path.stem}_metadata.json")
+        if companion_candidate.exists() or ckpt_path.resolve() == (config.MODELS_DIR / "best_crop_model.pt").resolve():
+            ensure_vision_checkpoint(ckpt_path, metadata_path=companion_candidate)
     if not ckpt_path.exists():
         raise FileNotFoundError(f"Model checkpoint not found at: {ckpt_path}")
 

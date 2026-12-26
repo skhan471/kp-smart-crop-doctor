@@ -69,43 +69,58 @@ Cloud Run automatically provisions a managed TLS (`https://*.run.app`) endpoint 
 
 ---
 
-## 4. No-Credit-Card Option: Azure for Students (`$100` Credit) — Azure Container Apps
+## 4. No-Credit-Card Option: Azure for Students (`$100` Credit) via GHCR + Azure Container Apps (`germanywestcentral`)
 
-If you prefer not to attach a billing card for GCP, Microsoft Azure for Students (`$100` annual credit, no credit card required with an `.edu.pk` university email) deploys the same `Dockerfile` with built-in HTTPS:
+Azure for Students subscriptions prohibit remote registry task builds (`TasksOperationsNotAllowed` when running remote ACR task builds) and often restrict certain regions. Instead, let **GitHub Actions** ([`.github/workflows/docker-ghcr.yml`](../.github/workflows/docker-ghcr.yml)) build, smoke-test, and push the verified container image to **GitHub Container Registry (`ghcr.io`)**, and have **Azure Container Apps** in allowed region **`germanywestcentral`** pull directly from `ghcr.io`.
+
+### Step A — Verify Container Build & Make GHCR Package Public (One-Time Setup)
+
+1. Trigger or push to `main` (or tag `v*`) so **Build, Smoke Test, and Push PWA Image to GHCR** completes green in GitHub Actions (verifying `models/best_crop_model.pt` SHA-256 `cb8a1ae4da94034e3da9340c80600e93190b33ce9fd3a80fddb03fd2faae74db` and passing `/v1/health`, `/`, and `/sw.js` smoke checks on port `8080`).
+2. Ensure the pushed package [`kp-smart-crop-doctor`](https://github.com/users/skhan471/packages/container/package/kp-smart-crop-doctor) visibility is set to **Public** under **Package settings -> Danger Zone -> Change package visibility -> Public** so Azure Container Apps can pull cleanly without storing a Personal Access Token (PAT).
+
+### Step B — Deploy HTTPS Container App to `germanywestcentral`
 
 ```bash
-# 1. Authenticate & register providers
+# 1. Authenticate & register Microsoft.App namespace
 az login
 az provider register --namespace Microsoft.App --wait
-az provider register --namespace Microsoft.ContainerRegistry --wait
+az provider register --namespace Microsoft.OperationalInsights --wait
 
-# 2. Resource group & Azure Container Registry (Basic tier)
-az group create --name rg-kp-crop-doctor --location centralindia
-az acr create --resource-group rg-kp-crop-doctor --name kpcropdocacr --sku Basic --admin-enabled true
+# 2. Create Resource Group in verified Azure for Students region (germanywestcentral)
+az group create \
+  --name rg-kp-crop-doctor \
+  --location germanywestcentral
 
-# 3. Build Docker image remotely in Azure (no local Docker daemon needed)
-az acr build --registry kpcropdocacr --image kp-smart-crop-doctor-pwa:latest .
-
-# 4. Create Container Apps environment & deploy HTTPS PWA (scale-to-zero, 2 vCPU / 4 GiB)
+# 3. Create Azure Container Apps managed environment
 az containerapp env create \
   --name env-kp-crop-doctor \
   --resource-group rg-kp-crop-doctor \
-  --location centralindia
+  --location germanywestcentral
 
+# 4. Deploy public GHCR image with HTTPS external ingress, port 8080, 2 vCPU / 4 GiB RAM, scale-to-zero
 az containerapp create \
   --name kp-smart-crop-doctor-pwa \
   --resource-group rg-kp-crop-doctor \
   --environment env-kp-crop-doctor \
-  --image kpcropdocacr.azurecr.io/kp-smart-crop-doctor-pwa:latest \
-  --registry-server kpcropdocacr.azurecr.io \
+  --image ghcr.io/skhan471/kp-smart-crop-doctor:latest \
   --ingress external \
-  --target-port 8000 \
+  --target-port 8080 \
   --cpu 2.0 \
   --memory 4.0Gi \
   --min-replicas 0 \
-  --max-replicas 3 \
-  --env-vars PORT=8000 ALLOW_MODEL_DOWNLOAD=0 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 FARM_JOURNAL_DB_PATH=/app/data/farm_journal.db
+  --max-replicas 2 \
+  --env-vars PORT=8080 ALLOW_MODEL_DOWNLOAD=0 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 FARM_JOURNAL_DB_PATH=/app/data/farm_journal.db
+
+# 5. Print public HTTPS URL for Android/iOS PWA install
+az containerapp show \
+  --name kp-smart-crop-doctor-pwa \
+  --resource-group rg-kp-crop-doctor \
+  --query properties.configuration.ingress.fqdn \
+  --output tsv
 ```
+
+> **Note on Updating Existing Deployments:** After subsequent GitHub Actions pushes, pull the updated image with:
+> `az containerapp update --name kp-smart-crop-doctor-pwa --resource-group rg-kp-crop-doctor --image ghcr.io/skhan471/kp-smart-crop-doctor:latest`
 
 ---
 

@@ -58,8 +58,14 @@ ENV ALLOW_MODEL_DOWNLOAD=0 \
 COPY src/ /app/src/
 COPY web/ /app/web/
 COPY models/best_crop_model.pt models/best_crop_model_centroids.npz models/best_crop_model_metadata.json models/label_encoder.json /app/models/
-COPY knowledge_base/vector_store/ /app/knowledge_base/vector_store/
+COPY knowledge_base/documents/ /app/knowledge_base/documents/
+COPY knowledge_base/metadata/ /app/knowledge_base/metadata/
+COPY knowledge_base/raw_sources/ /app/knowledge_base/raw_sources/
 COPY knowledge_base/cache/ /app/knowledge_base/cache/
+
+# Build deterministic FAISS + BM25 index into /app/knowledge_base/vector_store/ offline
+RUN mkdir -p /app/knowledge_base/vector_store/ \
+    && python -m src.rag.ingest --rebuild
 
 RUN mkdir -p /app/data \
     && chown -R appuser:appgroup /app
