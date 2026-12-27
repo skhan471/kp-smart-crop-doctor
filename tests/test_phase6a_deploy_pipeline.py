@@ -3,6 +3,8 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
+import sys
 
 import pytest
 import yaml
@@ -186,3 +188,56 @@ def test_dockerfile_rebuilds_kb_offline_and_preserves_glossary():
             "knowledge_base/metadata/",
             "knowledge_base/raw_sources/",
         }
+
+
+def test_container_runtime_imports_succeed_without_evaluation():
+    """Simulate production Docker image where `evaluation/`, `tests/`, and `scripts/` are absent."""
+    script = """
+import sys
+
+class _BlockDevDirs:
+    def find_spec(self, fullname, path=None, target=None):
+        top = fullname.split(".")[0]
+        if top in {"evaluation", "tests", "scripts"}:
+            raise ModuleNotFoundError(f"No module named '{fullname}'", name=fullname)
+        return None
+
+sys.meta_path.insert(0, _BlockDevDirs())
+
+import src.rag.ingest
+import src.api.main
+import src.vision
+from src.vision import (
+    ensure_vision_checkpoint,
+    load_vision_checkpoint,
+    get_transforms_for_model,
+)
+from src.vision.safety_rules import IPM_SAFETY_NOTICE_EN, evaluate_asymmetric_safety_alerts
+
+assert "evaluation" not in sys.modules
+assert "src.vision.train" not in sys.modules
+print("CONTAINER_RUNTIME_IMPORTS_OK")
+"""
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=str(config.PROJECT_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+    assert "CONTAINER_RUNTIME_IMPORTS_OK" in proc.stdout
+
+
+def test_vision_lazy_training_exports_still_work_when_evaluation_available():
+    """Verify PEP 562 lazy exports keep full compatibility for training callers."""
+    from src.vision import evaluate_model, run_training_experiment
+    from src.vision.train import (
+        evaluate_model as direct_eval,
+        run_training_experiment as direct_train,
+    )
+
+    assert callable(run_training_experiment)
+    assert callable(evaluate_model)
+    assert run_training_experiment is direct_train
+    assert evaluate_model is direct_eval
